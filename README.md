@@ -188,7 +188,8 @@ source .venv/bin/activate
 rtlq techs                      # kiểm tra: liệt kê các công nghệ có sẵn
 ```
 
-Tuỳ chọn của `install.sh`: `NO_LLM=1` bỏ qua SDK Claude, `VENV=~/rtlq-venv` đổi thư mục venv,
+Tuỳ chọn của `install.sh` (tương tự với `install.ps1`): `NO_LLM=1` bỏ qua SDK Claude, `DEV=1` cài thêm
+pytest, `VENV=~/rtlq-venv` đổi thư mục venv,
 `PYTHON=python3.11` chọn trình thông dịch. Nếu máy thiếu gói `python3-venv` (Debian/Ubuntu), script tự
 tạo venv không kèm pip và dùng pip của hệ thống. Lần chạy Yosys đầu tiên cần 20–60 giây để biên dịch
 module WebAssembly; các lần sau dùng bản đã cache.
@@ -567,7 +568,7 @@ RTL_Quality/
 ## 10. Phát triển và kiểm thử
 
 ```bash
-pip install -e ".[dev,llm]"
+DEV=1 ./install.sh                 # hoặc: pip install -e ".[dev,llm]"
 pytest -q                          # test engine, front-end, SystemVerilog, ngoại lệ, LLM offline
 python examples/make_bench.py      # sinh lại bộ benchmark
 ```

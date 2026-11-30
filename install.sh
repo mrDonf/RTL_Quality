@@ -3,6 +3,7 @@
 #   ./install.sh            -> creates ./.venv and installs rtlq (+ Claude SDK for the LLM layer)
 #   VENV=~/rtlq-venv ./install.sh
 #   NO_LLM=1 ./install.sh   -> skip the optional anthropic package
+#   DEV=1 ./install.sh      -> also install the test dependencies (pytest)
 # Requirements: Python >= 3.9. Nothing else: Yosys (+ yosys-slang SystemVerilog front-end) comes
 # from the `yowasp-yosys` wheel. Optional: iverilog (equivalence checks in `rtlq optimize`).
 set -euo pipefail
@@ -14,8 +15,11 @@ if [ -f "$VENV/Scripts/python.exe" ]; then   # a Windows venv lives here (shared
 fi
 "$PY" -c 'import sys; assert sys.version_info >= (3, 9), "Python >= 3.9 required"'
 
-EXTRA=".[llm]"
-[ -n "${NO_LLM:-}" ] && EXTRA="."
+EXTRAS="llm"
+[ -n "${NO_LLM:-}" ] && EXTRAS=""
+[ -n "${DEV:-}" ] && EXTRAS="${EXTRAS:+$EXTRAS,}dev"
+EXTRA="."
+[ -n "$EXTRAS" ] && EXTRA=".[$EXTRAS]"
 
 if "$PY" -m venv "$VENV" 2>/dev/null; then
   "$VENV/bin/python" -m pip install --upgrade pip >/dev/null
