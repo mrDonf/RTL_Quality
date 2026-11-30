@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.venv*/
+venv/
+
+# rtlq outputs
+rtlq_opt/
+reports/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local measurement workspace (reference synthesis flows, cloned third-party RTL, cell libraries).
+# Results are summarised in README.md; the raw material is not distributed with the tool.
+/validation/
+/RTL/
+/third_party/

@@ -1,0 +1,36 @@
+{
+  "type": "object",
+  "properties": {
+    "explanation": {
+      "type": "string"
+    },
+    "latency_change_cycles": {
+      "type": "integer"
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "content"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "explanation",
+    "latency_change_cycles",
+    "files"
+  ],
+  "additionalProperties": false
+}

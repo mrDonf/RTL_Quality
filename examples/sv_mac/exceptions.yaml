@@ -1,0 +1,7 @@
+# Timing exceptions for examples/sv_mac (rtlq analyze ... --exceptions exceptions.yaml)
+# mode_q is a quasi-static configuration register: it only changes while the datapath is idle,
+# so paths starting at it never need to settle within one clock cycle.
+false_paths:
+  - {from: "mode_q", to: "*"}
+multicycle: []
+disable: []

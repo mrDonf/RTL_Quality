@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, python: "3.9"}
+          - {os: ubuntu-latest, python: "3.12"}
+          - {os: windows-latest, python: "3.12"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Install Icarus Verilog (equivalence-check test)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Install rtlq
+        run: python -m pip install -e ".[dev]"
+      - name: Unit and integration tests
+        run: python -m pytest -q
+      - name: CLI smoke test
+        run: |
+          rtlq techs
+          rtlq analyze examples/bench/alu32.v --clock 1000 --top-k 1
+          rtlq analyze -f examples/sv_mac/mac.f --top mac_top --clock 1500 --top-k 1 --json mac.json

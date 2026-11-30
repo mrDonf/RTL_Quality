@@ -1,0 +1,159 @@
+{
+  "type": "object",
+  "properties": {
+    "summary": {
+      "type": "string"
+    },
+    "paths": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path_id": {
+            "type": "integer"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "real",
+              "false_path",
+              "multicycle",
+              "uncertain"
+            ]
+          },
+          "multicycle_cycles": {
+            "type": "integer"
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "from_signal": {
+            "type": "string"
+          },
+          "to_signal": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path_id",
+          "verdict",
+          "multicycle_cycles",
+          "confidence",
+          "from_signal",
+          "to_signal",
+          "reason"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "model_caveats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path_id": {
+            "type": "integer"
+          },
+          "issue": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "overestimate",
+              "underestimate"
+            ]
+          },
+          "magnitude_pct": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "path_id",
+          "issue",
+          "direction",
+          "magnitude_pct"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "optimizations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path_id": {
+            "type": "integer"
+          },
+          "location": {
+            "type": "string"
+          },
+          "technique": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "expected_improvement_pct": {
+            "type": "number"
+          },
+          "changes_latency": {
+            "type": "boolean"
+          },
+          "rtl_sketch": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path_id",
+          "location",
+          "technique",
+          "description",
+          "expected_improvement_pct",
+          "changes_latency",
+          "rtl_sketch"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "quality_issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "severity": {
+            "type": "string",
+            "enum": [
+              "info",
+              "warning",
+              "error"
+            ]
+          },
+          "location": {
+            "type": "string"
+          },
+          "issue": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "severity",
+          "location",
+          "issue"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "summary",
+    "paths",
+    "model_caveats",
+    "optimizations",
+    "quality_issues"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,30 @@
+# Technology-independent "unit delay" model (1 unit ~ one FO4-loaded inverter).
+# Relative gate costs follow logical-effort parasitic+effort estimates
+# (Sutherland/Sproull/Harris). Results are in "units", i.e. normalised logic depth.
+name: unit_fo4
+description: technology-independent logical-effort-normalised delays (1.0 = FO4 inverter)
+time_unit: ps
+gates:
+  inv: 1.0
+  buf: 1.8
+  nand2: 1.3
+  nor2: 1.6
+  and2: 2.0
+  or2: 2.3
+  xor2: 2.5
+  xnor2: 2.5
+  aoi21: 1.9
+  oai21: 1.8
+  mux2: 2.6
+  mux2_sel: 2.9
+  fa_sum: 4.6
+  fa_carry: 3.2
+load:
+  fanout_delay: 0.2
+  max_fanout: 8
+  buffer_branching: 4
+sequential:
+  clk_to_q: 4.5
+  setup: 2.0
+constraints:
+  clock_period: 60.0

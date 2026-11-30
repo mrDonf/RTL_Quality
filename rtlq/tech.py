@@ -1,0 +1,216 @@
+"""Technology description: per-gate delays supplied by the user (or extracted from a
+.lib with ``rtlq techgen``), plus architecture assumptions and timing constraints.
+
+All times are stored internally in picoseconds.
+"""
+
+from __future__ import annotations
+
+import copy
+import math
+from dataclasses import dataclass
+from pathlib import Path
+
+import yaml
+
+TECH_DIR = Path(__file__).parent / "tech"
+
+DEFAULTS: dict = {
+    "name": "generic",
+    "description": "generic 45nm-class defaults (replace with your library values)",
+    "time_unit": "ps",
+    "gates": {
+        "inv": 12.0, "buf": 28.0, "nand2": 17.0, "nor2": 24.0, "and2": 30.0, "or2": 38.0,
+        "xor2": 42.0, "xnor2": 42.0, "aoi21": 30.0, "oai21": 30.0, "mux2": 48.0,
+        "mux2_sel": 58.0, "fa_sum": 80.0, "fa_carry": 55.0,
+    },
+    "load": {"fanout_delay": 4.0, "max_fanout": 8, "buffer_branching": 4},
+    "sequential": {"clk_to_q": 90.0, "setup": 40.0, "enable_mux": True, "sync_reset_gate": True},
+    "memory": {"style": "auto", "sram_min_bits": 4096, "sram_access": 400.0, "sram_setup": 100.0},
+    "arch": {
+        "adder": "prefix", "multiplier": "booth", "booth_min_width": 8,
+        "mux_chain": "restructure", "balance_chains": True,
+    },
+    "constraints": {
+        "clock_period": 1000.0, "input_delay": 0.0, "output_delay": 0.0,
+        "clock_uncertainty": 0.0, "clocks": {}, "io_paths": True,
+    },
+    "operator_overrides": {},
+    "class_scale": {"logic": 1.0, "xor": 1.0, "arith": 1.0, "mult": 1.0, "mux": 1.0, "seq": 1.0},
+    "derate": 1.0,
+}
+
+_TIME_KEYS = {
+    "gates": None,  # all
+    "load": ("fanout_delay",),
+    "sequential": ("clk_to_q", "setup"),
+    "memory": ("sram_access", "sram_setup"),
+    "constraints": ("clock_period", "input_delay", "output_delay", "clock_uncertainty"),
+}
+
+
+def _merge(base: dict, over: dict) -> dict:
+    out = copy.deepcopy(base)
+    for k, v in (over or {}).items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = _merge(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+def _scale_times(cfg: dict, f: float) -> None:
+    for sect, keys in _TIME_KEYS.items():
+        d = cfg.get(sect, {})
+        for k in list(d):
+            if (keys is None or k in keys) and isinstance(d[k], (int, float)) and not isinstance(d[k], bool):
+                d[k] = float(d[k]) * f
+    clocks = cfg.get("constraints", {}).get("clocks", {}) or {}
+    for k in list(clocks):
+        clocks[k] = float(clocks[k]) * f
+    for op, tbl in (cfg.get("operator_overrides") or {}).items():
+        for w in list(tbl):
+            tbl[w] = float(tbl[w]) * f
+
+
+def clog2(n: int) -> int:
+    return 0 if n <= 1 else int(math.ceil(math.log2(n)))
+
+
+# Dadda/Wallace: max column height that k levels of 3:2 compressors reduce to 2 rows
+_DADDA = [2]
+while _DADDA[-1] < 1 << 20:
+    _DADDA.append(int(_DADDA[-1] * 3 // 2))
+
+
+def csa_levels(h: int) -> int:
+    """Number of 3:2 compressor levels needed to reduce a column of height h to 2."""
+    if h <= 2:
+        return 0
+    for k, d in enumerate(_DADDA):
+        if d >= h:
+            return k
+    return len(_DADDA)
+
+
+@dataclass
+class Tech:
+    cfg: dict
+
+    # ---------------------------------------------------------------- loading
+    @classmethod
+    def load(cls, path_or_name: str | None = None, overrides: dict | None = None) -> "Tech":
+        cfg = copy.deepcopy(DEFAULTS)
+        if path_or_name:
+            p = Path(path_or_name)
+            if not p.exists():
+                cand = TECH_DIR / f"{path_or_name}.yaml"
+                if cand.exists():
+                    p = cand
+                else:
+                    raise FileNotFoundError(
+                        f"tech file '{path_or_name}' not found (built-ins: {', '.join(available_techs())})")
+            user = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+            unit = str(user.get("time_unit", "ps")).lower()
+            if unit == "ns":
+                _scale_times(user, 1000.0)
+            elif unit != "ps":
+                raise ValueError(f"unsupported time_unit {unit} (use ps or ns)")
+            user["time_unit"] = "ps"
+            cfg = _merge(cfg, user)
+        if overrides:
+            cfg = _merge(cfg, overrides)
+        t = cls(cfg)
+        t._derive()
+        return t
+
+    def _derive(self) -> None:
+        dr = float(self.cfg.get("derate", 1.0))
+        g = self.cfg["gates"]
+        self.g = {k: float(v) * dr for k, v in g.items()}
+        gg = self.g
+        gg.setdefault("buf", 2 * gg["inv"])
+        self.nn = 0.5 * (gg["nand2"] + gg["nor2"])                # inverting 2-input stage
+        self.and_tree = 0.5 * (gg["and2"] + self.nn)               # per level of AND/OR tree
+        self.pcell = 0.5 * (gg["aoi21"] + gg["oai21"])             # prefix (carry-merge) cell
+        self.pg = gg["xor2"]                                       # propagate/generate stage
+        ld = self.cfg["load"]
+        self.fo_delay = float(ld["fanout_delay"]) * dr
+        self.max_fo = max(2, int(ld["max_fanout"]))
+        self.branching = max(2, int(ld["buffer_branching"]))
+        s = self.cfg["sequential"]
+        self.clk_to_q = float(s["clk_to_q"]) * dr
+        self.setup = float(s["setup"]) * dr
+        c = self.cfg["constraints"]
+        self.period = float(c["clock_period"])
+        self.input_delay = float(c["input_delay"])
+        self.output_delay = float(c["output_delay"])
+        self.uncertainty = float(c["clock_uncertainty"])
+        self.io_paths = bool(c.get("io_paths", True))
+        self.clock_periods = {k: float(v) for k, v in (c.get("clocks") or {}).items()}
+        self.arch = self.cfg["arch"]
+        self.mem = self.cfg["memory"]
+        cs = self.cfg.get("class_scale") or {}
+        from .graph import CLASSES
+        self.class_scale_list = [float(cs.get(k, 1.0)) for k in CLASSES]
+        self.overrides = {k: {int(w): float(d) for w, d in v.items()}
+                          for k, v in (self.cfg.get("operator_overrides") or {}).items()}
+
+    @property
+    def name(self) -> str:
+        return str(self.cfg.get("name", "tech"))
+
+    def period_for(self, clock_name: str | None) -> float:
+        if clock_name and clock_name in self.clock_periods:
+            return self.clock_periods[clock_name]
+        return self.period
+
+    # ----------------------------------------------------------- load model
+    def load_delay(self, fanout: int) -> float:
+        """Extra delay at a driver caused by its fan-out (linear load + buffer tree).
+
+        Logical-effort-inspired: delay grows linearly with load up to ``max_fanout``;
+        beyond that synthesis inserts a buffer tree whose depth grows with
+        log_branching(fanout / max_fanout).
+        """
+        if fanout <= 1:
+            return 0.0
+        if fanout <= self.max_fo:
+            return self.fo_delay * (fanout - 1)
+        stages = int(math.ceil(math.log(fanout / self.max_fo, self.branching) - 1e-9))
+        stages = max(1, stages)
+        return self.fo_delay * (self.max_fo - 1) * 0.5 + stages * (self.g["buf"] + self.fo_delay * (self.branching - 1))
+
+    # --------------------------------------------------- operator overrides
+    def override_factor(self, op: str, width: int, analytic_msb: float) -> float:
+        tbl = self.overrides.get(op)
+        if not tbl or analytic_msb <= 0:
+            return 1.0
+        pts = sorted(tbl.items())
+        x = math.log2(max(1, width))
+        xs = [math.log2(max(1, w)) for w, _ in pts]
+        ys = [d for _, d in pts]
+        if x <= xs[0]:
+            y = ys[0] if len(xs) == 1 else ys[0] + (ys[1] - ys[0]) * (x - xs[0]) / max(1e-9, xs[1] - xs[0])
+        elif x >= xs[-1]:
+            y = ys[-1] if len(xs) == 1 else ys[-1] + (ys[-1] - ys[-2]) * (x - xs[-1]) / max(1e-9, xs[-1] - xs[-2])
+        else:
+            for i in range(len(xs) - 1):
+                if xs[i] <= x <= xs[i + 1]:
+                    y = ys[i] + (ys[i + 1] - ys[i]) * (x - xs[i]) / max(1e-9, xs[i + 1] - xs[i])
+                    break
+        return max(0.05, y / analytic_msb)
+
+    def summary(self) -> dict:
+        return {
+            "name": self.name,
+            "gates_ps": {k: round(v, 2) for k, v in self.g.items()},
+            "clk_to_q": self.clk_to_q, "setup": self.setup,
+            "fanout_delay": self.fo_delay, "max_fanout": self.max_fo,
+            "clock_period": self.period, "arch": dict(self.arch),
+            "class_scale": dict(self.cfg.get("class_scale") or {}),
+        }
+
+
+def available_techs() -> list[str]:
+    return sorted(p.stem for p in TECH_DIR.glob("*.yaml"))
