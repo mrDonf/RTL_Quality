@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="806" viewBox="0 0 820 806" xml:space="preserve" role="img">
+<title>rtlq optimize: rewrite loop</title>
+<defs><marker id="h" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0.5 L10,5 L0,9.5 z" fill="#000"/></marker></defs>
+<style>
+text { font-family: 'DejaVu Sans Mono', Menlo, Consolas, 'Liberation Mono', monospace; font-size: 13px; fill: #000; white-space: pre; }
+.b { font-weight: bold; }
+.s { fill: #fff; stroke: #000; stroke-width: 1.4; }
+.k { fill: #fff; stroke: #000; stroke-width: 3; }
+.d { fill: #fff; stroke: #000; stroke-width: 1.4; stroke-dasharray: 6 4; }
+.g { fill: none; stroke: #000; stroke-width: 1; stroke-dasharray: 2 3; }
+.a { fill: none; stroke: #000; stroke-width: 1.4; }
+.ad { stroke-dasharray: 6 4; }
+.sm { font-size: 12px; }
+.lb { font-size: 12px; paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; }
+.it { font-style: italic; }
+</style>
+<rect width="820" height="806" fill="#fff"/>
+<rect x="40" y="20" width="520" height="50" rx="10" class="s"/>
+<text x="300" y="40.5" text-anchor="middle" class="b">Original RTL</text>
+<text x="300" y="57.5" text-anchor="middle">baseline estimate; best version = original</text>
+<rect x="40" y="100" width="520" height="67" rx="0" class="s"/>
+<text x="300" y="120.5" text-anchor="middle" class="b">1  Claude rewrites the best version</text>
+<text x="300" y="137.5" text-anchor="middle">context of the best version + latency policy</text>
+<text x="300" y="154.5" text-anchor="middle">+ the reasons of rejected attempts (feedback)</text>
+<polyline points="300,70 300,100" class="a" marker-end="url(#h)"/>
+<rect x="40" y="197" width="520" height="50" rx="10" class="s"/>
+<text x="300" y="217.5" text-anchor="middle" class="b">Candidate in out/iterN/</text>
+<text x="300" y="234.5" text-anchor="middle">files, latency_change_cycles, explanation</text>
+<polyline points="300,167 300,197" class="a" marker-end="url(#h)"/>
+<polygon points="74,277 526,277 540,293.5 526,310 74,310 60,293.5" class="s"/>
+<text x="300" y="297.5" text-anchor="middle">2  source files returned?</text>
+<polygon points="74,334 526,334 540,350.5 526,367 74,367 60,350.5" class="s"/>
+<text x="300" y="354.5" text-anchor="middle">3  latency policy respected? (--allow-latency-change)</text>
+<polygon points="74,391 526,391 540,407.5 526,424 74,424 60,407.5" class="s"/>
+<text x="300" y="411.5" text-anchor="middle">4  elaborates and still has timed paths?</text>
+<polygon points="74,448 526,448 540,464.5 526,481 74,481 60,464.5" class="s"/>
+<text x="300" y="468.5" text-anchor="middle">5  same ports: names, directions, widths?</text>
+<polygon points="74,505 526,505 540,521.5 526,538 74,538 60,521.5" class="s"/>
+<text x="300" y="525.5" text-anchor="middle">6  estimate better by ≥ --min-gain (5 %)?</text>
+<polygon points="74,562 526,562 540,578.5 526,595 74,595 60,578.5" class="s"/>
+<text x="300" y="582.5" text-anchor="middle">7  equivalent at the --verify level?</text>
+<polyline points="300,247 300,277" class="a" marker-end="url(#h)"/>
+<polyline points="300,310 300,334" class="a" marker-end="url(#h)"/>
+<polyline points="300,367 300,391" class="a" marker-end="url(#h)"/>
+<polyline points="300,424 300,448" class="a" marker-end="url(#h)"/>
+<polyline points="300,481 300,505" class="a" marker-end="url(#h)"/>
+<polyline points="300,538 300,562" class="a" marker-end="url(#h)"/>
+<rect x="620" y="277" width="180" height="318" rx="0" class="s"/>
+<text x="710" y="397.5" text-anchor="middle" class="b">Rejected</text>
+<text x="710" y="414.5" text-anchor="middle"></text>
+<text x="710" y="431.5" text-anchor="middle">the reason is kept</text>
+<text x="710" y="448.5" text-anchor="middle">in the summary and</text>
+<text x="710" y="465.5" text-anchor="middle">given to Claude in</text>
+<text x="710" y="482.5" text-anchor="middle">the next round</text>
+<polyline points="540,293.5 620,293.5" class="a" marker-end="url(#h)"/>
+<text x="580" y="288.5" text-anchor="middle" class="lb">no</text>
+<polyline points="540,350.5 620,350.5" class="a" marker-end="url(#h)"/>
+<text x="580" y="345.5" text-anchor="middle" class="lb">no</text>
+<polyline points="540,407.5 620,407.5" class="a" marker-end="url(#h)"/>
+<text x="580" y="402.5" text-anchor="middle" class="lb">no</text>
+<polyline points="540,464.5 620,464.5" class="a" marker-end="url(#h)"/>
+<text x="580" y="459.5" text-anchor="middle" class="lb">no</text>
+<polyline points="540,521.5 620,521.5" class="a" marker-end="url(#h)"/>
+<text x="580" y="516.5" text-anchor="middle" class="lb">no</text>
+<polyline points="540,578.5 620,578.5" class="a" marker-end="url(#h)"/>
+<text x="580" y="573.5" text-anchor="middle" class="lb">no</text>
+<polyline points="710,277 710,133.5 560,133.5" class="a" marker-end="url(#h)"/>
+<text x="716" y="205.25" text-anchor="start" class="lb">feedback</text>
+<rect x="40" y="629" width="520" height="50" rx="0" class="k"/>
+<text x="300" y="649.5" text-anchor="middle" class="b">Accepted: new best version</text>
+<text x="300" y="666.5" text-anchor="middle">its estimate and equivalence result are kept</text>
+<polyline points="300,595 300,629" class="a" marker-end="url(#h)"/>
+<text x="308" y="617" text-anchor="start" class="lb">yes</text>
+<polyline points="40,654 20,654 20,133.5 40,133.5" class="a ad" marker-end="url(#h)"/>
+<text x="24" y="393.75" text-anchor="middle" class="lb it" transform="rotate(-90 24 393.75)">next round</text>
+<rect x="40" y="719" width="520" height="67" rx="10" class="s"/>
+<text x="300" y="739.5" text-anchor="middle" class="b">After the last round: optimize_summary.json</text>
+<text x="300" y="756.5" text-anchor="middle">best version, gain, equivalence result; a note when</text>
+<text x="300" y="773.5" text-anchor="middle">the gain is inside the estimator's error band</text>
+<polyline points="300,679 300,719" class="a" marker-end="url(#h)"/>
+<text x="308" y="703" text-anchor="start" class="lb">after --iterations rounds</text>
+</svg>

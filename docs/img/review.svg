@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="830" height="869" viewBox="0 0 830 869" xml:space="preserve" role="img">
+<title>rtlq analyze --llm: review</title>
+<defs><marker id="h" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0.5 L10,5 L0,9.5 z" fill="#000"/></marker></defs>
+<style>
+text { font-family: 'DejaVu Sans Mono', Menlo, Consolas, 'Liberation Mono', monospace; font-size: 13px; fill: #000; white-space: pre; }
+.b { font-weight: bold; }
+.s { fill: #fff; stroke: #000; stroke-width: 1.4; }
+.k { fill: #fff; stroke: #000; stroke-width: 3; }
+.d { fill: #fff; stroke: #000; stroke-width: 1.4; stroke-dasharray: 6 4; }
+.g { fill: none; stroke: #000; stroke-width: 1; stroke-dasharray: 2 3; }
+.a { fill: none; stroke: #000; stroke-width: 1.4; }
+.ad { stroke-dasharray: 6 4; }
+.sm { font-size: 12px; }
+.lb { font-size: 12px; paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; }
+.it { font-style: italic; }
+</style>
+<rect width="830" height="869" fill="#fff"/>
+<rect x="40" y="20" width="520" height="50" rx="10" class="s"/>
+<text x="300" y="40.5" text-anchor="middle" class="b">Analysis report</text>
+<text x="300" y="57.5" text-anchor="middle">netlists, top-K paths, your exceptions, calibration</text>
+<rect x="40" y="100" width="520" height="67" rx="0" class="s"/>
+<text x="300" y="120.5" text-anchor="middle" class="b">1  Build the context</text>
+<text x="300" y="137.5" text-anchor="middle">summary, top-K paths as operator tables (file:line),</text>
+<text x="300" y="154.5" text-anchor="middle">line-numbered RTL: comments removed, marked untrusted</text>
+<rect x="40" y="197" width="520" height="67" rx="0" class="s"/>
+<text x="300" y="217.5" text-anchor="middle" class="b">2  Claude, structured output (JSON schema)</text>
+<text x="300" y="234.5" text-anchor="middle">per path: real / false_path / multicycle + confidence</text>
+<text x="300" y="251.5" text-anchor="middle">model caveats, optimisations, RTL quality issues</text>
+<polygon points="64,294 536,294 550,327.5 536,361 64,361 50,327.5" class="s"/>
+<text x="300" y="314.5" text-anchor="middle" class="b">3  Check each false / multicycle verdict</text>
+<text x="300" y="331.5" text-anchor="middle">confidence ≥ 0.8, no wildcard, signals = the path's</text>
+<text x="300" y="348.5" text-anchor="middle">own start and end, multicycle cycles in 2..16</text>
+<rect x="600" y="294" width="210" height="67" rx="10" class="s"/>
+<text x="705" y="314.5" text-anchor="middle" class="b">Rejected</text>
+<text x="705" y="331.5" text-anchor="middle">reason recorded</text>
+<text x="705" y="348.5" text-anchor="middle">in the report</text>
+<polyline points="550,327.5 600,327.5" class="a" marker-end="url(#h)"/>
+<text x="575" y="321.5" text-anchor="middle" class="lb">fails</text>
+<rect x="40" y="401" width="520" height="67" rx="0" class="s"/>
+<text x="300" y="421.5" text-anchor="middle" class="b">4  What-if STA (no new Yosys run)</text>
+<text x="300" y="438.5" text-anchor="middle">same netlists and calibration,</text>
+<text x="300" y="455.5" text-anchor="middle">your exceptions + the proposed ones</text>
+<polyline points="300,361 300,401" class="a" marker-end="url(#h)"/>
+<text x="308" y="385" text-anchor="start" class="lb">passes</text>
+<polygon points="64,498 536,498 550,523 536,548 64,548 50,523" class="s"/>
+<text x="300" y="518.5" text-anchor="middle" class="b">minimum period cut by more than 25 %</text>
+<text x="300" y="535.5" text-anchor="middle">(--llm-max-impact) or no timed path left?</text>
+<rect x="600" y="489.5" width="210" height="67" rx="10" class="s"/>
+<text x="705" y="510" text-anchor="middle" class="b">Flagged</text>
+<text x="705" y="527" text-anchor="middle">implausible for an</text>
+<text x="705" y="544" text-anchor="middle">unreviewed claim</text>
+<polyline points="550,523 600,523" class="a" marker-end="url(#h)"/>
+<text x="575" y="517" text-anchor="middle" class="lb">yes</text>
+<rect x="40" y="588" width="520" height="84" rx="0" class="d"/>
+<text x="300" y="608.5" text-anchor="middle" class="b">5  Advisory result</text>
+<text x="300" y="625.5" text-anchor="middle">proposals + what-if minimum period (+ caveat</text>
+<text x="300" y="642.5" text-anchor="middle">adjustment, capped at ±30 %); never changes the</text>
+<text x="300" y="659.5" text-anchor="middle">estimate, --fail-on-violation or a ranking</text>
+<polyline points="300,548 300,588" class="a" marker-end="url(#h)"/>
+<text x="308" y="572" text-anchor="start" class="lb">no</text>
+<polyline points="705,556.5 705,630 560,630" class="a" marker-end="url(#h)"/>
+<rect x="40" y="702" width="520" height="67" rx="10" class="s"/>
+<text x="300" y="722.5" text-anchor="middle" class="b">Human review</text>
+<text x="300" y="739.5" text-anchor="middle">--llm-exceptions-out proposed.yaml; a designer</text>
+<text x="300" y="756.5" text-anchor="middle">checks each entry against the RTL</text>
+<rect x="40" y="799" width="520" height="50" rx="0" class="s"/>
+<text x="300" y="819.5" text-anchor="middle" class="b">Accepted entries → --exceptions</text>
+<text x="300" y="836.5" text-anchor="middle">they enter the estimate of the next analysis</text>
+<polyline points="300,70 300,100" class="a" marker-end="url(#h)"/>
+<polyline points="300,167 300,197" class="a" marker-end="url(#h)"/>
+<polyline points="300,264 300,294" class="a" marker-end="url(#h)"/>
+<polyline points="300,468 300,498" class="a" marker-end="url(#h)"/>
+<polyline points="300,672 300,702" class="a" marker-end="url(#h)"/>
+<polyline points="300,769 300,799" class="a" marker-end="url(#h)"/>
+<polyline points="40,824 20,824 20,45 40,45" class="a ad" marker-end="url(#h)"/>
+<text x="24" y="434.5" text-anchor="middle" class="lb it" transform="rotate(-90 24 434.5)">next run</text>
+</svg>

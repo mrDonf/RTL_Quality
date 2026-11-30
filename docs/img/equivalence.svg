@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="770" viewBox="0 0 820 770" xml:space="preserve" role="img">
+<title>rtlq optimize: equivalence check</title>
+<defs><marker id="h" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0.5 L10,5 L0,9.5 z" fill="#000"/></marker></defs>
+<style>
+text { font-family: 'DejaVu Sans Mono', Menlo, Consolas, 'Liberation Mono', monospace; font-size: 13px; fill: #000; white-space: pre; }
+.b { font-weight: bold; }
+.s { fill: #fff; stroke: #000; stroke-width: 1.4; }
+.k { fill: #fff; stroke: #000; stroke-width: 3; }
+.d { fill: #fff; stroke: #000; stroke-width: 1.4; stroke-dasharray: 6 4; }
+.g { fill: none; stroke: #000; stroke-width: 1; stroke-dasharray: 2 3; }
+.a { fill: none; stroke: #000; stroke-width: 1.4; }
+.ad { stroke-dasharray: 6 4; }
+.sm { font-size: 12px; }
+.lb { font-size: 12px; paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; }
+.it { font-style: italic; }
+</style>
+<rect width="820" height="770" fill="#fff"/>
+<rect x="40" y="20" width="470" height="67" rx="10" class="s"/>
+<text x="275" y="40.5" text-anchor="middle" class="b">Original (gold) + rewrite (gate)</text>
+<text x="275" y="57.5" text-anchor="middle">declared latency L, time budget --equiv-timeout</text>
+<text x="275" y="74.5" text-anchor="middle">several clocks → A–C skipped (inconclusive)</text>
+<rect x="40" y="117" width="470" height="67" rx="0" class="s"/>
+<text x="50" y="137.5" text-anchor="start" class="b">A  Structural induction      (only if L = 0)</text>
+<text x="50" y="154.5" text-anchor="start">equiv_make pairs equally named signals,</text>
+<text x="50" y="171.5" text-anchor="start">equiv_induct + SAT base case from reset</text>
+<rect x="40" y="224" width="470" height="67" rx="0" class="s"/>
+<text x="50" y="244.5" text-anchor="start" class="b">B  Bounded model check of the outputs</text>
+<text x="50" y="261.5" text-anchor="start">miter from reset, N cycles (--equiv-depth 12);</text>
+<text x="50" y="278.5" text-anchor="start">L &gt; 0: original outputs delayed by L cycles</text>
+<rect x="40" y="331" width="470" height="50" rx="0" class="s"/>
+<text x="50" y="351.5" text-anchor="start" class="b">C  Temporal induction        (only if L = 0)</text>
+<text x="50" y="368.5" text-anchor="start">sat -tempinduct on the output miter</text>
+<rect x="40" y="421" width="470" height="67" rx="0" class="s"/>
+<text x="50" y="441.5" text-anchor="start" class="b">D  Random simulation (Icarus Verilog)</text>
+<text x="50" y="458.5" text-anchor="start">4 seeds × 2000 cycles, corner values, reset;</text>
+<text x="50" y="475.5" text-anchor="start">after a bounded proof, or when A–C are inconclusive</text>
+<polyline points="275,87 275,117" class="a" marker-end="url(#h)"/>
+<polyline points="275,184 275,224" class="a" marker-end="url(#h)"/>
+<text x="283" y="208" text-anchor="start" class="lb">not proven</text>
+<polyline points="275,291 275,331" class="a" marker-end="url(#h)"/>
+<text x="283" y="315" text-anchor="start" class="lb">no difference in N cycles</text>
+<polyline points="275,381 275,421" class="a" marker-end="url(#h)"/>
+<text x="283" y="405" text-anchor="start" class="lb">not proven → bounded</text>
+<rect x="590" y="134" width="200" height="33" rx="16.5" class="s"/>
+<text x="690" y="154.5" text-anchor="middle" class="b">PROVEN</text>
+<polyline points="510,150.5 590,150.5" class="a" marker-end="url(#h)"/>
+<text x="550" y="144.5" text-anchor="middle" class="lb">proven</text>
+<rect x="590" y="232.5" width="200" height="50" rx="25" class="s"/>
+<text x="690" y="253" text-anchor="middle" class="b">MISMATCH</text>
+<text x="690" y="270" text-anchor="middle">+ counterexample</text>
+<polyline points="510,257.5 590,257.5" class="a" marker-end="url(#h)"/>
+<text x="550" y="251.5" text-anchor="middle" class="lb">differs</text>
+<rect x="590" y="339.5" width="200" height="33" rx="16.5" class="s"/>
+<text x="690" y="360" text-anchor="middle" class="b">PROVEN</text>
+<polyline points="510,356 590,356" class="a" marker-end="url(#h)"/>
+<text x="550" y="350" text-anchor="middle" class="lb">proven</text>
+<rect x="590" y="438" width="200" height="33" rx="16.5" class="s"/>
+<text x="690" y="458.5" text-anchor="middle" class="b">MISMATCH</text>
+<polyline points="510,454.5 590,454.5" class="a" marker-end="url(#h)"/>
+<text x="550" y="448.5" text-anchor="middle" class="lb">differs</text>
+<rect x="40" y="518" width="470" height="118" rx="0" class="k"/>
+<text x="50" y="538.5" text-anchor="start" class="b">Result</text>
+<text x="50" y="555.5" text-anchor="start">proven      formal proof, every input sequence</text>
+<text x="50" y="572.5" text-anchor="start">bounded     no difference within N cycles</text>
+<text x="50" y="589.5" text-anchor="start">simulation  formal inconclusive, simulation passed</text>
+<text x="50" y="606.5" text-anchor="start">mismatch    with the counterexample</text>
+<text x="50" y="623.5" text-anchor="start">unverified  nothing could be checked</text>
+<polyline points="275,488 275,518" class="a" marker-end="url(#h)"/>
+<rect x="40" y="666" width="470" height="84" rx="10" class="s"/>
+<text x="50" y="686.5" text-anchor="start" class="b">Accepted by optimize --verify</text>
+<text x="50" y="703.5" text-anchor="start">formal (default)  proven, bounded</text>
+<text x="50" y="720.5" text-anchor="start">sim               + simulation</text>
+<text x="50" y="737.5" text-anchor="start">none              anything (no check)</text>
+<polyline points="275,636 275,666" class="a" marker-end="url(#h)"/>
+</svg>

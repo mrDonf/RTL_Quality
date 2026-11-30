@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="813" viewBox="0 0 820 813" xml:space="preserve" role="img">
+<title>rtlq: front-end</title>
+<defs><marker id="h" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0.5 L10,5 L0,9.5 z" fill="#000"/></marker></defs>
+<style>
+text { font-family: 'DejaVu Sans Mono', Menlo, Consolas, 'Liberation Mono', monospace; font-size: 13px; fill: #000; white-space: pre; }
+.b { font-weight: bold; }
+.s { fill: #fff; stroke: #000; stroke-width: 1.4; }
+.k { fill: #fff; stroke: #000; stroke-width: 3; }
+.d { fill: #fff; stroke: #000; stroke-width: 1.4; stroke-dasharray: 6 4; }
+.g { fill: none; stroke: #000; stroke-width: 1; stroke-dasharray: 2 3; }
+.a { fill: none; stroke: #000; stroke-width: 1.4; }
+.ad { stroke-dasharray: 6 4; }
+.sm { font-size: 12px; }
+.lb { font-size: 12px; paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; }
+.it { font-style: italic; }
+</style>
+<rect width="820" height="813" fill="#fff"/>
+<rect x="110" y="20" width="600" height="50" rx="10" class="s"/>
+<text x="410" y="40.5" text-anchor="middle" class="b">Command line and file lists (-f / -F)</text>
+<text x="410" y="57.5" text-anchor="middle">files, -I, +incdir+, -D, +define+, -v, -y +libext+, -top, $VAR</text>
+<rect x="110" y="100" width="600" height="50" rx="0" class="s"/>
+<text x="410" y="120.5" text-anchor="middle" class="b">Read the file lists (simulator syntax)</text>
+<text x="410" y="137.5" text-anchor="middle">source files, defines, include dirs, library dirs, top</text>
+<polyline points="410,70 410,100" class="a" marker-end="url(#h)"/>
+<polygon points="254,180 566,180 580,205 566,230 254,230 240,205" class="s"/>
+<text x="410" y="200.5" text-anchor="middle" class="b">SystemVerilog (.sv) source</text>
+<text x="410" y="217.5" text-anchor="middle">or --frontend slang?</text>
+<polyline points="410,150 410,180" class="a" marker-end="url(#h)"/>
+<rect x="60" y="270" width="300" height="135" rx="0" class="d"/>
+<text x="70" y="290.5" text-anchor="start" class="b">Unknown modules (optional)</text>
+<text x="70" y="307.5" text-anchor="start">--ignore-unknown-modules generates</text>
+<text x="70" y="324.5" text-anchor="start">(* blackbox *) stubs:</text>
+<text x="70" y="341.5" text-anchor="start">1 list the unknown modules</text>
+<text x="70" y="358.5" text-anchor="start">2 port names from the instances</text>
+<text x="70" y="375.5" text-anchor="start">3 probe port directions, widths</text>
+<text x="70" y="392.5" text-anchor="start">4 write the final stubs</text>
+<rect x="60" y="435" width="300" height="50" rx="0" class="s"/>
+<text x="210" y="455.5" text-anchor="middle" class="b">read_slang (yosys-slang)</text>
+<text x="210" y="472.5" text-anchor="middle">stubs + sources, IEEE 1800</text>
+<polyline points="210,405 210,435" class="a" marker-end="url(#h)"/>
+<rect x="460" y="270" width="300" height="50" rx="0" class="s"/>
+<text x="610" y="290.5" text-anchor="middle" class="b">read_verilog -sv</text>
+<text x="610" y="307.5" text-anchor="middle">one command per file</text>
+<rect x="460" y="350" width="300" height="84" rx="0" class="d"/>
+<text x="470" y="370.5" text-anchor="start" class="b">Unknown modules (optional)</text>
+<text x="470" y="387.5" text-anchor="start">--ignore-unknown-modules: hierarchy</text>
+<text x="470" y="404.5" text-anchor="start">without -check keeps unknown</text>
+<text x="470" y="421.5" text-anchor="start">instances as black boxes</text>
+<polyline points="610,320 610,350" class="a" marker-end="url(#h)"/>
+<polyline points="240,205 210,205 210,270" class="a" marker-end="url(#h)"/>
+<text x="216" y="199" text-anchor="start" class="lb">yes</text>
+<polyline points="580,205 610,205 610,270" class="a" marker-end="url(#h)"/>
+<text x="604" y="199" text-anchor="end" class="lb">no</text>
+<rect x="110" y="515" width="600" height="84" rx="0" class="s"/>
+<text x="410" y="535.5" text-anchor="middle" class="b">Elaborate and optimise (shared, no cell library)</text>
+<text x="410" y="552.5" text-anchor="middle">hierarchy -top (or -auto-top) → proc → flatten → opt</text>
+<text x="410" y="569.5" text-anchor="middle">→ fsm → opt_expr -mux_bool -fine → wreduce → peepopt</text>
+<text x="410" y="586.5" text-anchor="middle">design -save, then one branch per netlist</text>
+<polyline points="210,485 210,515" class="a" marker-end="url(#h)"/>
+<polyline points="610,434 610,515" class="a" marker-end="url(#h)"/>
+<rect x="60" y="629" width="300" height="67" rx="0" class="s"/>
+<text x="210" y="649.5" text-anchor="middle" class="b">WORD branch</text>
+<text x="210" y="666.5" text-anchor="middle">alumacc → opt → memory -nomap</text>
+<text x="210" y="683.5" text-anchor="middle">→ netlist_word.json</text>
+<rect x="460" y="629" width="300" height="84" rx="0" class="s"/>
+<text x="610" y="649.5" text-anchor="middle" class="b">SOG branch</text>
+<text x="610" y="666.5" text-anchor="middle">booth → alumacc → opt → memory</text>
+<text x="610" y="683.5" text-anchor="middle">-nomap → techmap → opt -fast</text>
+<text x="610" y="700.5" text-anchor="middle">→ netlist_sog.json</text>
+<polyline points="210,599 210,629" class="a" marker-end="url(#h)"/>
+<polyline points="610,599 610,629" class="a" marker-end="url(#h)"/>
+<rect x="110" y="743" width="600" height="50" rx="10" class="s"/>
+<text x="410" y="763.5" text-anchor="middle" class="b">Two JSON netlists + front-end warnings</text>
+<text x="410" y="780.5" text-anchor="middle">(latches, generated stubs, ...) → timing graph</text>
+<polyline points="210,696 210,743" class="a" marker-end="url(#h)"/>
+<polyline points="610,713 610,743" class="a" marker-end="url(#h)"/>
+</svg>

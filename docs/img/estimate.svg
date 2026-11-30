@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="666" viewBox="0 0 820 666" xml:space="preserve" role="img">
+<title>rtlq: from two models to one estimate</title>
+<defs><marker id="h" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0.5 L10,5 L0,9.5 z" fill="#000"/></marker></defs>
+<style>
+text { font-family: 'DejaVu Sans Mono', Menlo, Consolas, 'Liberation Mono', monospace; font-size: 13px; fill: #000; white-space: pre; }
+.b { font-weight: bold; }
+.s { fill: #fff; stroke: #000; stroke-width: 1.4; }
+.k { fill: #fff; stroke: #000; stroke-width: 3; }
+.d { fill: #fff; stroke: #000; stroke-width: 1.4; stroke-dasharray: 6 4; }
+.g { fill: none; stroke: #000; stroke-width: 1; stroke-dasharray: 2 3; }
+.a { fill: none; stroke: #000; stroke-width: 1.4; }
+.ad { stroke-dasharray: 6 4; }
+.sm { font-size: 12px; }
+.lb { font-size: 12px; paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; }
+.it { font-style: italic; }
+</style>
+<rect width="820" height="666" fill="#fff"/>
+<rect x="110" y="20" width="600" height="67" rx="10" class="s"/>
+<text x="410" y="40.5" text-anchor="middle" class="b">Calibration (technology file or --calib)</text>
+<text x="410" y="57.5" text-anchor="middle">per model: 6 class factors (logic xor arith mult mux seq)</text>
+<text x="410" y="74.5" text-anchor="middle">ensemble weight w, leave-one-out error</text>
+<rect x="40" y="137" width="340" height="67" rx="0" class="s"/>
+<text x="210" y="157.5" text-anchor="middle" class="b">WORD model</text>
+<text x="210" y="174.5" text-anchor="middle">graph + STA with scaled delays</text>
+<text x="210" y="191.5" text-anchor="middle">→ minimum period per clock T_word</text>
+<rect x="440" y="137" width="340" height="67" rx="0" class="s"/>
+<text x="610" y="157.5" text-anchor="middle" class="b">SOG model</text>
+<text x="610" y="174.5" text-anchor="middle">graph + STA with scaled delays</text>
+<text x="610" y="191.5" text-anchor="middle">→ minimum period per clock T_sog</text>
+<polyline points="210,87 210,137" class="a" marker-end="url(#h)"/>
+<polyline points="610,87 610,137" class="a" marker-end="url(#h)"/>
+<text x="410" y="116" text-anchor="middle" class="lb">factors scale the cell delays</text>
+<rect x="110" y="244" width="600" height="67" rx="0" class="s"/>
+<text x="410" y="264.5" text-anchor="middle" class="b">Ensemble, per clock</text>
+<text x="410" y="281.5" text-anchor="middle">T = exp( w·ln T_word + (1 − w)·ln T_sog )</text>
+<text x="410" y="298.5" text-anchor="middle">agreement: T_sog / T_word → good / fair / poor</text>
+<polyline points="210,204 210,244" class="a" marker-end="url(#h)"/>
+<polyline points="610,204 610,244" class="a" marker-end="url(#h)"/>
+<rect x="110" y="341" width="600" height="84" rx="0" class="s"/>
+<text x="120" y="361.5" text-anchor="start" class="b">One slack model for every number</text>
+<text x="120" y="378.5" text-anchor="start">need   = (arrival + setup + uncertainty) / window</text>
+<text x="120" y="395.5" text-anchor="start">ratio  = T / T_word for the clock of the endpoint</text>
+<text x="120" y="412.5" text-anchor="start">slack  = window · (period − need · ratio)</text>
+<polyline points="410,311 410,341" class="a" marker-end="url(#h)"/>
+<rect x="110" y="455" width="600" height="84" rx="0" class="k"/>
+<text x="410" y="475.5" text-anchor="middle" class="b">Estimate</text>
+<text x="410" y="492.5" text-anchor="middle">minimum period, Fmax, expected error ± LOO</text>
+<text x="410" y="509.5" text-anchor="middle">per clock: period, minimum period, Fmax, worst slack</text>
+<text x="410" y="526.5" text-anchor="middle">WNS, TNS, violating endpoints, untimed endpoints</text>
+<polyline points="410,425 410,455" class="a" marker-end="url(#h)"/>
+<rect x="20" y="579" width="180" height="67" rx="10" class="s"/>
+<text x="110" y="599.5" text-anchor="middle" class="b">Text report</text>
+<text x="110" y="616.5" text-anchor="middle">paths operator by</text>
+<text x="110" y="633.5" text-anchor="middle">operator, file:line</text>
+<polyline points="410,539 410,559 110,559 110,579" class="a" marker-end="url(#h)"/>
+<rect x="220" y="579" width="180" height="67" rx="10" class="s"/>
+<text x="310" y="599.5" text-anchor="middle" class="b">JSON (--json)</text>
+<text x="310" y="616.5" text-anchor="middle">for scripts and</text>
+<text x="310" y="633.5" text-anchor="middle">pipelines</text>
+<polyline points="410,539 410,559 310,559 310,579" class="a" marker-end="url(#h)"/>
+<rect x="420" y="579" width="180" height="67" rx="10" class="s"/>
+<text x="510" y="599.5" text-anchor="middle" class="b">HTML (--html)</text>
+<text x="510" y="616.5" text-anchor="middle">RTL coloured by</text>
+<text x="510" y="633.5" text-anchor="middle">line slack</text>
+<polyline points="410,539 410,559 510,559 510,579" class="a" marker-end="url(#h)"/>
+<rect x="620" y="579" width="180" height="67" rx="10" class="s"/>
+<text x="710" y="599.5" text-anchor="middle" class="b">Exit code</text>
+<text x="710" y="616.5" text-anchor="middle">--fail-on-violation</text>
+<text x="710" y="633.5" text-anchor="middle">worst slack &lt; 0 → 1</text>
+<polyline points="410,539 410,559 710,559 710,579" class="a" marker-end="url(#h)"/>
+</svg>
