@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import fnmatch
 import heapq
+import re
+from collections import defaultdict
 from dataclasses import dataclass, field
 
 from .graph import MAX, TREE, EndPoint, StartPoint, TimingGraph
@@ -22,6 +23,14 @@ class EndpointResult:
     edges: list                     # edge ids along the critical path (start -> end)
     cdc: bool = False
     note: str = ""
+    cycles: int = 1                 # multicycle factor applied to this endpoint's required time
+    delays: list = field(default_factory=list)   # effective delay of each edge in `edges`
+    frac: float = 1.0               # fraction of the capture period (launch/capture edge offset)
+
+    @property
+    def window(self) -> float:
+        """Number of capture periods available to the path (frac + cycles - 1)."""
+        return self.frac + self.cycles - 1
 
 
 @dataclass
@@ -34,10 +43,105 @@ class Exceptions:
         return not (self.false_paths or self.multicycle or self.disable_cells)
 
 
-def _match(pat: str | None, *names: str) -> bool:
-    if not pat or pat == "*":
+# ------------------------------------------------------------------ name patterns
+# Signal patterns are globs on bit names such as ``q[3]`` or ``u_core.acc[15]``:
+#   *  any string        ?  one character        {a,b}  alternatives        a|b  alternatives
+#   name[7:0]            bits 0..7 of name (also name[0:7])
+#   [ and ] are literal characters (bit selects), unlike fnmatch character classes.
+_RX_CACHE: dict = {}
+_RANGE_RE = re.compile(r"^(.*)\[(\d+):(\d+)\]$")
+_BIT_RE = re.compile(r"^(.*)\[(\d+)\]$")
+
+
+def _split_top(s: str, sep: str) -> list:
+    """Split on `sep` outside {...}."""
+    out, depth, cur = [], 0, []
+    for ch in s:
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth = max(0, depth - 1)
+        if ch == sep and depth == 0:
+            out.append("".join(cur))
+            cur = []
+        else:
+            cur.append(ch)
+    out.append("".join(cur))
+    return out
+
+
+def _glob_rx(pat: str) -> str:
+    out, i, n = [], 0, len(pat)
+    while i < n:
+        ch = pat[i]
+        if ch == "*":
+            out.append(".*")
+        elif ch == "?":
+            out.append(".")
+        elif ch == "\\" and i + 1 < n:
+            i += 1
+            out.append(re.escape(pat[i]))
+        elif ch == "{":
+            depth, j = 0, i
+            while j < n:
+                if pat[j] == "{":
+                    depth += 1
+                elif pat[j] == "}":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                j += 1
+            if j < n:
+                alts = _split_top(pat[i + 1:j], ",")
+                out.append("(?:" + "|".join(_glob_rx(a) for a in alts) + ")")
+                i = j
+            else:
+                out.append(re.escape(ch))
+        else:
+            out.append(re.escape(ch))
+        i += 1
+    return "".join(out)
+
+
+def _compile(pat: str):
+    rx = _RX_CACHE.get(pat)
+    if rx is None:
+        alts = []
+        for a in _split_top(pat, "|"):
+            a = a.strip()
+            m = _RANGE_RE.match(a)
+            if m:
+                lo, hi = sorted((int(m.group(2)), int(m.group(3))))
+                alts.append(("range", re.compile(_glob_rx(m.group(1)) + r"\Z", re.S), lo, hi))
+            else:
+                alts.append(("glob", re.compile(_glob_rx(a) + r"\Z", re.S), 0, 0))
+        rx = _RX_CACHE[pat] = alts
+    return rx
+
+
+def match_name(pat, name: str) -> bool:
+    """True if `name` matches the signal pattern `pat` (a string or a list of strings)."""
+    if isinstance(pat, (list, tuple)):
+        return any(match_name(p, name) for p in pat)
+    for kind, rx, lo, hi in _compile(str(pat)):
+        if kind == "glob":
+            if rx.match(name):
+                return True
+        else:
+            m = _BIT_RE.match(name)
+            if m and lo <= int(m.group(2)) <= hi and rx.match(m.group(1)):
+                return True
+    return False
+
+
+def _wild(pat) -> bool:
+    return pat is None or pat == "*" or pat == "" or (isinstance(pat, (list, tuple)) and not pat)
+
+
+def _match(pat, *names: str) -> bool:
+    if _wild(pat):
         return True
-    return any(fnmatch.fnmatchcase(n, pat) for n in names if n)
+    return any(match_name(pat, n) for n in names if n)
 
 
 def huffman(items: list, g: float, k: int = 2):
@@ -270,19 +374,71 @@ class STA:
         return edges, v
 
     # ------------------------------------------------------------ analysis
-    def _capture_time(self, ep: EndPoint, sp: StartPoint | None) -> tuple[float, bool]:
-        tech = self.tech
+    def _capture(self, ep: EndPoint, sp: StartPoint | None) -> tuple[float, float, bool]:
+        """(capture clock period, fraction of it between launch and capture edge, is-CDC)."""
         domains = self.domains
         cap_dom = ep.domain or (domains[0] if domains else None)
-        Tc = tech.period_for(cap_dom)
-        cdc = False
-        if sp is not None and sp.domain and cap_dom and sp.domain != cap_dom:
-            cdc = True
+        Tc = self.tech.period_for(cap_dom)
+        cdc = bool(sp is not None and sp.domain and cap_dom and sp.domain != cap_dom)
         lphase = sp.phase if (sp is not None and sp.domain) else 0.0
         frac = (ep.phase - lphase) % 1.0
         if frac <= 1e-9:
             frac = 1.0
-        return Tc * frac - ep.setup - tech.uncertainty, cdc
+        return Tc, frac, cdc
+
+    def _split_runs(self, starts: list) -> list:
+        """One propagation per launching clock (+ one for unclocked startpoints) when the design
+        has several clocks, so that a clock-domain crossing never hides a same-domain path."""
+        if len(self.domains) <= 1:
+            return [starts]
+        by = defaultdict(list)
+        for sp in starts:
+            by[sp.domain or ""].append(sp)
+        return [by[k] for k in sorted(by)]
+
+    def _scenarios(self, exc: Exceptions) -> list:
+        """Partition the (startpoint, endpoint) pairs by the timing exceptions that apply to them.
+
+        Returns [(startpoints, endpoint-index set or None, cycles, note)].  All rules act together:
+        a false path removes its startpoints for the endpoints it names, whatever the other rules
+        say; a multicycle rule relaxes the remaining pairs it covers, the most specific rule winning
+        (-from and -to > -from > -to, the last one on a tie) as in SDC."""
+        g = self.g
+        rules = [("fp", r.get("from"), r.get("to"), 1) for r in exc.false_paths]
+        rules += [("mc", r.get("from"), r.get("to"), max(1, int(r.get("cycles", 2)))) for r in exc.multicycle]
+        if not rules:
+            return [(list(g.starts), None, 1, "")]
+        spec = [(0 if _wild(f) else 2) + (0 if _wild(t) else 1) for _, f, t, _ in rules]
+        groups: dict = defaultdict(set)
+        for i, ep in enumerate(g.ends):
+            sig = tuple(k for k, r in enumerate(rules) if _match(r[2], ep.signal, ep.group))
+            groups[sig].add(i)
+        smatch = [[_match(r[1], sp.signal, sp.group) for r in rules] for sp in g.starts]
+        out = []
+        for sig, eps in groups.items():
+            if not sig:
+                out.append((list(g.starts), eps, 1, ""))
+                continue
+            by_cyc: dict = defaultdict(list)
+            excluded = 0
+            for si, sp in enumerate(g.starts):
+                cyc, best, fp = 1, -1, False
+                for k in sig:
+                    if not smatch[si][k]:
+                        continue
+                    if rules[k][0] == "fp":
+                        fp = True
+                        break
+                    if spec[k] >= best:
+                        best, cyc = spec[k], rules[k][3]
+                if fp:
+                    excluded += 1
+                else:
+                    by_cyc[cyc].append(sp)
+            for cyc, sts in sorted(by_cyc.items()):
+                note = f"multicycle {cyc}" if cyc > 1 else ("false paths excluded" if excluded else "")
+                out.append((sts, eps, cyc, note))
+        return out
 
     def analyze(self, exc: Exceptions | None = None, annotate: bool = True) -> dict:
         g = self.g
@@ -301,41 +457,38 @@ class STA:
                 if any(_match(p, *names) for p in exc.disable_cells):
                     extra_dis.add(e)
 
-        # runs: one per launching domain (+inputs) when several clocks exist
-        runs = []
-        if len(self.domains) <= 1:
-            runs.append(("*", list(g.starts)))
-        else:
-            for d in self.domains:
-                runs.append((d, [sp for sp in g.starts if sp.domain == d]))
-            runs.append(("<inputs>", [sp for sp in g.starts if not sp.domain]))
-
         results: dict[int, EndpointResult] = {}
-        cdc_paths: list[EndpointResult] = []
-        main_state = None
-        for rname, sts in runs:
-            if not sts:
-                continue
-            arr, pe, eff = self.propagate(sts, extra_dis)
-            if rname == "*":
-                main_state = (arr, pe, eff)
-            self._collect(arr, pe, results, cdc_paths, rname)
-        # timing exceptions (false paths / multicycle) - recompute affected endpoints
-        if exc.false_paths or exc.multicycle:
-            self._apply_exceptions(exc, results, extra_dis)
-        if main_state is None:
-            # several clock domains: one combined propagation for line annotation
-            main_state = self.propagate(list(g.starts), extra_dis)
-        arr, pe, eff = main_state
-        req = self._required(results, eff, extra_dis) if annotate else None
+        cdc: dict = {}
+        e_slack = [POS] * g.m if annotate else None
+        e_arr = [NEG] * g.m if annotate else None
+        # every scenario (exception class x launching clock) is one forward propagation; its
+        # backward pass only sees the endpoints of that scenario, so the line annotation never
+        # mixes a false / multicycle / cross-domain path with the required time of another one
+        for starts, filt, cyc, note in self._scenarios(exc):
+            for run in self._split_runs(starts):
+                if not run:
+                    continue
+                arr, pe, eff = self.propagate(run, extra_dis)
+                tmp: dict = {}
+                self._collect(arr, pe, eff, tmp, cdc, filt, cyc, note)
+                for i, r in tmp.items():
+                    cur = results.get(i)
+                    if cur is None or r.slack < cur.slack:
+                        results[i] = r
+                if annotate and tmp:
+                    req = self._required(tmp, eff, extra_dis)
+                    self._annotate(arr, req, eff, e_slack, e_arr, extra_dis)
+        cdc_only = sorted({i for (i, _) in cdc if i not in results})
         return {
             "endpoints": sorted(results.values(), key=lambda r: r.slack),
-            "cdc": sorted(cdc_paths, key=lambda r: r.slack),
-            "arr": arr, "req": req, "eff": eff,
+            "cdc": sorted(cdc.values(), key=lambda r: r.slack),
+            "cdc_only_endpoints": cdc_only,
+            "edge_slack": e_slack, "edge_arrival": e_arr,
             "loops": self.loops, "domains": self.domains,
         }
 
-    def _collect(self, arr, pe, results, cdc_paths, rname, filt=None, mc_cycles=1, note=""):
+    def _collect(self, arr, pe, eff, results: dict, cdc: dict, filt=None, cycles: int = 1, note: str = ""):
+        unc = self.tech.uncertainty
         for i, ep in enumerate(self.g.ends):
             if filt is not None and i not in filt:
                 continue
@@ -344,53 +497,37 @@ class STA:
                 continue
             edges, s = self.trace(ep.node, pe)
             sp = self.start_of.get(s)
-            reqd, cdc = self._capture_time(ep, sp)
-            if mc_cycles > 1:
-                reqd += (mc_cycles - 1) * self.tech.period_for(ep.domain or (self.domains[0] if self.domains else None))
-            r = EndpointResult(ep, a, reqd, reqd - a, sp, edges, cdc, note)
-            if cdc:
-                cdc_paths.append(r)
+            Tc, frac, is_cdc = self._capture(ep, sp)
+            reqd = Tc * (frac + cycles - 1) - ep.setup - unc
+            r = EndpointResult(ep, a, reqd, reqd - a, sp, edges, is_cdc, note, cycles,
+                               [eff[e] for e in edges], frac)
+            if is_cdc:
+                key = (i, sp.domain if sp else None)
+                cur = cdc.get(key)
+                if cur is None or r.slack < cur.slack:
+                    cdc[key] = r
                 continue
             cur = results.get(i)
             if cur is None or r.slack < cur.slack:
                 results[i] = r
 
-    def _apply_exceptions(self, exc: Exceptions, results: dict, extra_dis: set) -> None:
+    def _annotate(self, arr, req, eff, e_slack, e_arr, extra_dis) -> None:
         g = self.g
-        rules = [("fp", r.get("from"), r.get("to"), 1) for r in exc.false_paths] + \
-                [("mc", r.get("from"), r.get("to"), int(r.get("cycles", 2))) for r in exc.multicycle]
-
-        def sp_match(sp, pat):
-            return _match(pat, sp.signal, sp.group)
-
-        def ep_match(ep, pat):
-            return _match(pat, ep.signal, ep.group)
-
-        for kind, fpat, tpat, cyc in rules:
-            affected = {i for i, ep in enumerate(g.ends) if ep_match(ep, tpat)}
-            if not affected:
+        src, dst, dis = g.e_src, g.e_dst, self.disabled
+        for e in range(g.m):
+            if dis[e] or (extra_dis and e in extra_dis):
                 continue
-            others = [sp for sp in g.starts if not sp_match(sp, fpat)]
-            matched = [sp for sp in g.starts if sp_match(sp, fpat)]
-            for i in affected:
-                results.pop(i, None)
-            tmp: dict = {}
-            cdc_dummy: list = []
-            if others:
-                arr, pe, _ = self.propagate(others, extra_dis)
-                self._collect(arr, pe, tmp, cdc_dummy, "exc", affected)
-            if kind == "mc" and matched:
-                arr, pe, _ = self.propagate(matched, extra_dis)
-                tmp2: dict = {}
-                self._collect(arr, pe, tmp2, cdc_dummy, "mc", affected, mc_cycles=cyc,
-                              note=f"multicycle {cyc}")
-                for i, r in tmp2.items():
-                    if i not in tmp or r.slack < tmp[i].slack:
-                        tmp[i] = r
-            for i, r in tmp.items():
-                if not r.note:
-                    r.note = "exception applied" if kind == "fp" else r.note
-                results[i] = r
+            a = arr[src[e]]
+            if a == NEG:
+                continue
+            rq = req[dst[e]]
+            if rq == POS:
+                continue
+            t = a + eff[e]
+            if rq - t < e_slack[e]:
+                e_slack[e] = rq - t
+            if t > e_arr[e]:
+                e_arr[e] = t
 
     def _required(self, results: dict, eff: list, extra_dis: set) -> list:
         g = self.g

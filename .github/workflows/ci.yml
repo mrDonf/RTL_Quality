@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "17 3 * * 1"       # weekly: also test against the newest Yosys / yosys-slang
+  workflow_dispatch:
 
 jobs:
   test:
@@ -34,3 +37,21 @@ jobs:
           rtlq techs
           rtlq analyze examples/bench/alu32.v --clock 1000 --top-k 1
           rtlq analyze -f examples/sv_mac/mac.f --top mac_top --clock 1500 --top-k 1 --json mac.json
+
+  latest-yosys:
+    # The package pins yowasp-yosys to the tested release line; this job installs the newest
+    # release over it, so a front-end change is noticed before the pin is moved.
+    name: latest yowasp-yosys
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install rtlq, then the newest yowasp-yosys
+        run: |
+          python -m pip install -e ".[dev]"
+          python -m pip install --upgrade --pre yowasp-yosys
+          python -c "import importlib.metadata as m; print('yowasp-yosys', m.version('yowasp-yosys'))"
+      - name: Tests
+        run: python -m pytest -q

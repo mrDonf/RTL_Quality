@@ -51,7 +51,7 @@ The tool combines two parts:
 | Part | Role |
 |---|---|
 | **Deterministic engine** (software and scripts) | A Yosys front-end that only parses and elaborates the RTL, with **no** mapping onto a cell library. A bit-accurate timing graph. Operator delay models built from the **ASIC standard-cell delays** of a technology you supply. A complete STA. The engine computes every number. |
-| **LLM reasoning layer** (Claude) | Reads the RTL and the critical paths and adds what structural analysis cannot know: functional false and multicycle paths, places where the model is likely to be wrong, optimisation ideas, and RTL quality issues. The engine **re-runs STA to verify** what the LLM proposes ("the LLM proposes, the tool verifies"). |
+| **LLM reasoning layer** (Claude) | Reads the RTL and the critical paths and adds what structural analysis cannot know: functional false and multicycle paths, places where the model is likely to be wrong, optimisation ideas, and RTL quality issues. The LLM's claims are **checked, quantified and kept advisory**: vague ones are rejected, the others are measured by a what-if STA run, and none of them changes the estimate until a human accepts it. Rewrites proposed by the LLM are accepted only after an **equivalence proof** ("the LLM proposes, the tool checks"). |
 
 > **ASIC models only.** The engine and the LLM prompts reason exclusively with standard cells (INV,
 > NAND/NOR, AOI/OAI, XOR, MUX, full adder, DFF) and with arithmetic architectures built from them
@@ -61,12 +61,15 @@ The tool combines two parts:
 ## 2. Features
 
 * **Input:** Verilog-2005 and full SystemVerilog (packages, structs, interfaces, `unique case`, ...)
-  through yosys-slang; simulator-style file lists (`-f`, `+incdir+`, `+define+`); multi-file,
-  multi-module designs.
-* **Timing:** minimum period and Fmax, top-K paths (one per endpoint), WNS/TNS, multiple clock
-  domains with a CDC path report, combinational-loop detection, input/output delay constraints.
+  through yosys-slang; simulator-style file lists (`-f`/`-F`, `-v`, `-y`, `+incdir+`, `+define+`,
+  `$VAR`); multi-file, multi-module designs; undefined modules as black boxes.
+* **Timing:** minimum period and Fmax, top-K paths (one per endpoint), WNS/TNS, multiple clocks
+  with their own periods (gated / inverted / divided clocks traced to their root clock) and a CDC
+  path report, black-box (macro / SRAM / IP) boundaries, combinational-loop detection, input/output
+  delay constraints.
 * **Timing exceptions:** false paths, multicycle paths, and disabling timing through cells or through
-  a `file:line`, given on the command line or in a YAML file.
+  a `file:line`, given on the command line or in a YAML file; bit-accurate signal patterns
+  (`acc[3]`, `acc[15:8]`, `{a,b}`), all rules applied together as in SDC.
 * **Technologies:** NanGate45 and Sky130 HD built in (extracted from Liberty), plus `unit`
   (FO4-normalised). `rtlq techgen` builds a technology file from any `.lib`, and every cell delay can
   be overridden.
@@ -74,8 +77,9 @@ The tool combines two parts:
   results and reports the leave-one-out error.
 * **Reports:** text, JSON (for scripts and pipelines), and HTML with the source coloured by slack.
 * **Batch ranking:** `rtlq batch` analyses many RTL candidates in parallel and ranks them (timing pass@k).
-* **LLM:** a verified review (`analyze --llm`), an RTL optimisation loop with a simulation-based
-  equivalence check (`optimize`), and prompt/context export for any LLM or agent (`context`).
+* **LLM:** a review whose exception claims are checked and kept advisory (`analyze --llm`), an RTL
+  optimisation loop that accepts a rewrite only with a formal (SAT) equivalence proof (`optimize`),
+  and prompt/context export for any LLM or agent (`context`).
 * **Resources:** uses **at most 4 CPUs** by default (affinity mask, inherited by Yosys and the workers).
 * **Easy to install:** only Python is needed. Yosys and the SystemVerilog front-end ship as a
   WebAssembly wheel that behaves the same on Linux, macOS and Windows.
@@ -101,7 +105,7 @@ The tool combines two parts:
           ▼  Step 5  Per-class calibration + WORD/SOG ensemble → minimum period, Fmax, WNS/TNS,
           │          expected error
           ├──► Text / JSON / HTML reports
-          └──► Step 6  LLM layer: review → exceptions → STA again  |  optimize → re-estimate + simulation
+          └──► Step 6  LLM layer: review → checked proposals → what-if STA  |  optimize → re-estimate + SAT proof
 ```
 
 ### 3.2 Step 1: Front-end (Yosys, no cell library)
@@ -141,6 +145,7 @@ Every delay is a combination of the **cell delays** in the technology file:
 | Fan-out | Linear load delay, plus a buffer tree for large fan-out (inspired by logical effort). The load includes pins inside word-level operators (the select of a 32-bit mux drives 32 gates). |
 | Flip-flops | clk→Q and setup, plus the enable mux and the synchronous-reset gate when present. |
 | Memories | Flip-flop array, or an SRAM macro above a size threshold (`memory.sram_min_bits`). |
+| Black boxes | Instances of modules without a body (SRAM / IP macros, `--ignore-unknown-modules`): every input bit is an endpoint (setup) and every output bit a startpoint (clock-to-output), on the clock of the macro's clock pin. Values per module under `blackbox:` in the technology file. |
 
 ### 3.5 Step 4: Static timing analysis
 
@@ -148,12 +153,19 @@ Every delay is a combination of the **cell delays** in the technology file:
   and reported.
 * Arrival and required times are propagated and slack is computed for every node. Each endpoint
   (grouped by signal name, or per bit with `--all-bits`) keeps one path, and the top K are reported.
-* Multiple clocks: every FF belongs to a clock domain. Paths between domains are reported separately
-  (CDC), and each clock can have its own period.
-* Exceptions are applied: false paths, multicycle paths (the required time is multiplied), and
-  disabled timing through cells or RTL lines.
+* Multiple clocks: every FF belongs to the domain of its **root clock**. A clock that goes through
+  gating, inverting, buffering or muxing cells (`gclk = clk & en`, latch-based clock gates, `~clk`)
+  stays in the domain of `clk` (an inversion becomes a falling-edge capture), and a clock divided by
+  a flip-flop is timed against its source clock over one source cycle (conservative). Paths between
+  truly different clocks are reported separately (CDC) and are not timed; endpoints reached only
+  that way are counted in the report header. Each clock can have its own period.
+* Exceptions are applied together: every (startpoint, endpoint) pair is classified by all the rules
+  that cover it. A false path always removes the pair; a multicycle-N path gets N periods (the most
+  specific rule wins, as in SDC). The minimum period accounts for it: an N-cycle path needs
+  `(arrival + setup) / N`.
 * Each RTL line gets the worst slack of the cells generated from it, following RTL-Timer's idea of
-  annotating slack on the source.
+  annotating slack on the source. The annotation is computed per exception class and per launching
+  clock, so a false, multicycle or cross-domain path never colours a line with a slack it does not have.
 
 ### 3.6 Step 5: Calibration and ensemble
 
@@ -174,8 +186,8 @@ parameters. The built-in technology files ship with a calibration (fitted on the
 
 | Command | Flow |
 |---|---|
-| `rtlq analyze --llm` | The engine builds a context: a summary, the top-K paths as operator tables with `file:line`, and the line-numbered RTL. Claude answers against a JSON schema (structured output) with a verdict per path (real / false / multicycle), model caveats, optimisation proposals and quality issues. Verdicts with confidence ≥ 0.8 become exceptions and the **engine re-runs STA**. Any numeric adjustment from the caveats is capped at ±30% and reported separately. |
-| `rtlq optimize` | Claude rewrites the RTL while keeping the module and its ports. The engine re-estimates the timing, then **Icarus Verilog runs a random simulation** to compare the new version with the original cycle by cycle. The loop runs N rounds and keeps the best version that passed the check. |
+| `rtlq analyze --llm` | The engine builds a context: a summary, the top-K paths as operator tables with `file:line`, and the line-numbered RTL with **comments removed** (a comment is not evidence, and a generated candidate could otherwise argue its own case); the system prompt marks the source as untrusted data. Claude answers against a JSON schema (structured output) with a verdict per path (real / false / multicycle), model caveats, optimisation proposals and quality issues. A false / multicycle verdict is only a **proposal**: it is rejected when its confidence is below 0.8, when it uses a wildcard, or when its signals are not that path's own start and end. The remaining ones are **quantified** by a what-if STA run on the same netlists, with the same calibration and on top of your own exceptions, and flagged when they cut the minimum period by more than 25%. They never change the estimate, the slack check (`--fail-on-violation`) or a ranking: the STA can measure what a false path would remove, not prove that it is false, so a human reviews them (`--llm-exceptions-out` writes them as an exceptions YAML) and passes the accepted ones with `--exceptions`. Any numeric adjustment from the caveats is capped at ±30% and also advisory. |
+| `rtlq optimize` | Claude rewrites the RTL while keeping the module and its ports. A candidate is accepted only if it (1) keeps the port list, (2) follows the latency policy (a declared latency change without `--allow-latency-change` is rejected), (3) elaborates and still has timed paths, (4) improves the best estimate by at least `--min-gain` (5%), and (5) passes an **equivalence check with Yosys**: structural induction (`equiv_induct`, with a bounded base case over every paired signal), a SAT bounded model check of the outputs from reset (with a counterexample when they differ), and temporal induction. With a latency change the original outputs are delayed by the declared number of cycles before the comparison. The check is **fail-closed**: a candidate that cannot be proven (unbounded or bounded) is rejected; `--verify sim` also accepts a random simulation (Icarus Verilog) when the formal check is inconclusive. The reason of every rejection, including the counterexample, is given back to the LLM in the next round. |
 | `rtlq context` | Exports the context as Markdown (`--with-prompt` adds the instructions and the answer schema) for use with any LLM or agent, without an API key. |
 
 All prompts live in [`rtlq/prompts/`](rtlq/prompts/) (system prompts, user prompts, JSON schemas)
@@ -184,7 +196,9 @@ and can be replaced through `RTLQ_PROMPTS_DIR`. See [`rtlq/prompts/README.md`](r
 ## 4. Installation
 
 **Requirement:** Python ≥ 3.9. You do not need to install Yosys: the `yowasp-yosys` wheel (Yosys and
-yosys-slang compiled to WebAssembly) is installed automatically.
+yosys-slang compiled to WebAssembly) is installed automatically. It is pinned to the tested release
+line (0.71.x) because yosys-slang changes behaviour between releases; a weekly CI job runs the tests
+against the newest release.
 
 ### Linux / macOS
 
@@ -225,7 +239,7 @@ pip install -e ".[llm]"         # drop [llm] if you do not need the LLM layer; a
 |---|---|---|
 | `anthropic` SDK | `analyze --llm`, `optimize` | `pip install -e ".[llm]"` (the install scripts already do this) |
 | Claude API key | `analyze --llm`, `optimize` | `export ANTHROPIC_API_KEY=...` |
-| Icarus Verilog | equivalence check in `optimize` | `sudo apt install iverilog` / `brew install icarus-verilog` |
+| Icarus Verilog | extra random-simulation coverage in `optimize`, and the `--verify sim` fallback (the formal check needs nothing) | `sudo apt install iverilog` / `brew install icarus-verilog` |
 | Native Yosys | faster than the WASM build on very large designs | `export RTLQ_YOSYS=/usr/local/bin/yosys` (needs the slang plugin for `.sv`) |
 
 ### Environment variables
@@ -288,19 +302,21 @@ rtlq analyze [files...] [-f list.f] [--top TOP] [--tech nangate45|sky130hd|unit|
 
 | Group | Option | Meaning |
 |---|---|---|
-| Sources | `files...`, `-f/--filelist` | RTL files or file lists (`+incdir+`, `+define+`, `-I`, `-D`, nested `-f`; paths are relative to the file list) |
+| Sources | `files...`, `-f/--filelist` | RTL files or simulator file lists (see [file lists](#file-lists)) |
 | | `--top` | Top module (auto-detected by default) |
 | | `-D NAME[=VAL]`, `-I DIR` | Defines and include directories |
+| | `-y DIR`, `--libext .v` | Library directories searched for modules that are not defined |
 | | `--frontend auto\|slang\|verilog` | `auto` selects slang when `.sv` files are present |
-| | `--ignore-unknown-modules` | Treat modules without source (IP, macros) as black boxes |
+| | `--ignore-unknown-modules` | Treat modules without source (IP, macros) as black boxes: rtlq generates the stubs (port directions and widths inferred from connectivity) |
+| | `--blackbox-setup PS`, `--blackbox-clk-to-out PS` | Timing of black-box inputs / outputs (default: flip-flop setup / clk→Q) |
 | Technology | `--tech` | Built-in technology name or path to a YAML file |
 | | `--gate nand2=18` | Override one cell delay (ps) |
 | | `--arch adder=ripple` | Override an architecture assumption (`adder=prefix\|ripple`, `multiplier=booth\|array`, ...) |
 | | `--calib calib.json` | Use a calibration other than the one embedded in the technology file |
-| Constraints | `--clock PS` | Clock period constraint (ps) |
+| Constraints | `--clock PS`, `--clock NAME=PS` | Clock period (ps); `NAME=PS` sets one clock (repeatable: `--clock 1000 --clock clk_fast=400`) |
 | | `--input-delay`, `--output-delay` | External delay at input/output ports (ps) |
 | | `--ignore-io` | Time register-to-register paths only |
-| Exceptions | `--false-path FROM:TO` | False path (glob on register/port names) |
+| Exceptions | `--false-path FROM:TO` | False path (signal patterns, see [6.4](#64-constraints-and-timing-exceptions)) |
 | | `--multicycle FROM:TO:N` | N-cycle multicycle path |
 | | `--disable PATTERN\|file.v:42` | Disable timing through cells or through one RTL line |
 | | `--exceptions file.yaml` | The exceptions above, declared in YAML |
@@ -309,11 +325,33 @@ rtlq analyze [files...] [-f list.f] [--top TOP] [--tech nangate45|sky130hd|unit|
 | | `--modes word,sog` | Representations to use (both by default) |
 | | `--show-sog` | Also print the SOG-model paths |
 | | `--json`, `--html`, `--quiet` | Write JSON / HTML; suppress the text report |
-| | `--fail-on-violation` | Exit code 1 when slack < 0 (for CI) |
+| | `--fail-on-violation` | Exit code 1 when the worst slack over all clocks is < 0 (for CI) |
 | LLM | `--llm` | Add a Claude review |
 | | `--llm-model`, `--llm-effort low..max` | Model and reasoning effort |
-| | `--no-llm-exceptions` | Do not re-run STA with the exceptions proposed by the LLM |
+| | `--no-llm-exceptions` | Do not run the what-if STA with the exceptions proposed by the LLM |
+| | `--llm-exceptions-out f.yaml` | Write the proposed exceptions as an exceptions YAML for human review |
+| | `--llm-max-impact PCT` | Flag proposals that cut the minimum period by more than PCT % (default 25) |
+| | `--llm-keep-comments` | Send RTL comments to the LLM (removed by default) |
 | Resources | `--cpus N` | Maximum number of CPUs (default 4) |
+
+#### File lists
+
+`-f list.f` reads the usual simulator syntax (VCS, Xcelium, Questa, Verilator):
+
+```text
+/* block comments, // and # comments at the start of a token */
+-f common.f  -F ip/ip.f  -fx.f   # nested lists (separate or attached argument)
+-I include   -Iinclude  +incdir+inc1+inc2
+-D WIDTH=8   -DDEPTH=4  +define+FAST+MODE=2
+-v lib/cells.v                   # library file
+-y lib/ +libext+.v+.sv           # library directory
+-top core                        # used when --top is not given
+"rtl/my file.v"                  # quotes for paths with spaces
+$PROJ/rtl/core.v  ${PROJ}/x.v  $(PROJ)/y.v   # environment variables
+```
+
+Relative paths are resolved against the file list's directory, then the current directory. Simulator
+options that do not matter for timing (`-timescale`, `-sv`, `-l log`, ...) are skipped with a note.
 
 ### 6.3 Reading the report
 
@@ -347,9 +385,15 @@ rtlq 0.1.0 - synthesis-free RTL timing estimate
 * **Path table:** each row is one operator on the critical path, with its delay, the cumulative
   arrival, the `file:line` location and the driven signal. A `~` marks an internal net created by
   the front-end.
-* **JSON (`--json`):** `estimate` (minimum period, Fmax, WNS/TNS, critical start/endpoint, expected
-  error) and `results.<word|sog>` (`paths[]` with `steps[]`, `endpoint_groups`, `line_slack` as
-  `file → line → [slack, arrival]`, `cdc_paths`, `loops`, `warnings`, run times).
+* **JSON (`--json`):** `estimate` (minimum period, Fmax, worst slack / TNS / violating endpoints,
+  `clocks` with the period, minimum period, Fmax and slack of each clock, `untimed_endpoints`,
+  critical start/endpoint, expected error) and `results.<word|sog>` (`paths[]` with `steps[]`,
+  `endpoint_groups`, `clocks`, `line_slack` as `file → line → [slack, arrival]`, `cdc_paths`, `loops`,
+  `warnings`, run times). Slack, TNS and the violation count of `estimate` all come from the same
+  (calibrated) model, each endpoint against the period of its own clock.
+* **Warnings to read first:** endpoints that are not timed because they are only reached across
+  clock domains (also flagged in the report header), gated / divided clocks, black boxes, and
+  unknown modules.
 * **HTML (`--html`):** the RTL source coloured by per-line slack, with the path tables; open it in a
   browser.
 
@@ -359,14 +403,32 @@ rtlq 0.1.0 - synthesis-free RTL timing estimate
 # exceptions.yaml  (rtlq analyze ... --exceptions exceptions.yaml)
 false_paths:
   - {from: "cfg_*", to: "*"}              # quasi-static configuration registers
+  - {from: "{mode_q,test_q}", to: "acc[31:16]"}
 multicycle:
   - {from: "div_a*", to: "div_q*", cycles: 4}
 disable:
   - "dbg_unit.v:120"                       # ignore timing through logic generated by this line
 ```
 
-Multiple clocks: give each clock its period in the technology file (`constraints.clocks: {clk_a: 800,
-clk_b: 2000}`). Paths between two clock domains are listed separately in the CDC section.
+**Signal patterns** match the register / port name (`acc`) or one bit (`acc[3]`):
+
+| Pattern | Matches |
+|---|---|
+| `acc`, `u_core.acc` | every bit of the signal |
+| `acc[3]` | bit 3 only (square brackets are bit selects, not character classes) |
+| `acc[15:8]` | bits 8 to 15 |
+| `*`, `?` | any string, one character (`u_*.acc[*]`) |
+| `{a,b}`, `a\|b` | alternatives; YAML also accepts a list: `from: [a, b]` |
+
+All rules apply together, whatever their order: a false path removes the pair it names even when
+another rule covers the same endpoint, and a multicycle rule only relaxes the pairs that are not
+false paths (`-from` and `-to` beats `-from` beats `-to`, as in SDC).
+
+**Multiple clocks:** give each clock its period with `--clock NAME=PS` or in the technology file
+(`constraints.clocks: {clk_a: 800, clk_b: 2000}`); the clock name is the root clock net (after
+gating). The report then shows the minimum period, Fmax and slack of every clock, and the headline
+slack is the worst over all clocks, each against its own period. Paths between two asynchronous
+clocks are listed in the CDC section and are not timed.
 
 ### 6.5 Technologies and cell delays
 
@@ -408,6 +470,9 @@ constraints:
   output_delay: 0
   io_paths: true
   clocks: {}      # per-clock periods, e.g. {clk_core: 800}
+blackbox:         # instances of modules without a body (SRAM / IP macros, unknown modules)
+  default: {setup: 40, clk_to_out: 90}         # default: sequential setup / clk_to_q
+  sram_*:  {setup: 120, clk_to_out: 450}       # per module name (glob)
 ```
 
 ### 6.6 Calibrating to your flow
@@ -428,20 +493,36 @@ writes the calibration into the technology file so that every later `analyze` ru
 ```bash
 export ANTHROPIC_API_KEY=sk-ant-...
 
-# review: path verdicts, caveats, optimisations, quality issues + STA re-run with verified exceptions
-rtlq analyze design.v --llm --json review.json
+# review: path verdicts, caveats, optimisations, quality issues; proposed exceptions are checked,
+# measured by a what-if STA run and written for human review (they never change the estimate)
+rtlq analyze design.v --exceptions mine.yaml --llm --llm-exceptions-out proposed.yaml --json review.json
 
-# optimise: LLM rewrite → re-estimate → simulation equivalence check (needs iverilog)
+# optimise: LLM rewrite → re-estimate → formal equivalence check (SAT), fail-closed
 rtlq optimize design.v --top my_top --iterations 3 --out opt/
-rtlq optimize design.v --top my_top --allow-latency-change    # pipelining allowed
+rtlq optimize design.v --top my_top --allow-latency-change    # pipelining allowed (checked too)
+rtlq optimize design.v --top my_top --verify sim              # also accept random simulation when SAT gives up
 
 # no API access: export a complete prompt to paste into any LLM or agent
 rtlq context design.v --with-prompt -o prompt.md
 ```
 
 `optimize` writes each candidate to `opt/iterN/` and a summary to `optimize_summary.json` (period
-per round, equivalence status, the LLM's explanation). A version is kept only if it is faster **and**
-passes the equivalence check.
+per round, the equivalence result and its method, the rejection reason, the LLM's explanation).
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--verify formal\|sim\|none` | `formal` | Evidence needed to accept a rewrite: a proof (unbounded, or bounded to `--equiv-depth` cycles from reset); `sim` also accepts a passing random simulation when the formal check is inconclusive; `none` accepts without a check |
+| `--min-gain PCT` | 5 | Minimum estimated improvement over the best version so far |
+| `--equiv-depth N` | 12 | Depth of the bounded proof (cycles after reset) |
+| `--equiv-timeout S` | 120 | Time budget of the formal check per candidate |
+| `--exceptions`, `--false-path`, ... | | Your timing exceptions, applied to every candidate |
+
+Equivalence results: `proven` (holds for every input sequence), `bounded` (no difference for any
+input sequence of N cycles after reset; random simulation adds coverage beyond N when Icarus Verilog
+is installed), `simulation` (formal check inconclusive, simulation passed: accepted only with
+`--verify sim`), `mismatch` (with the counterexample), `unverified`. Two different arithmetic
+architectures (for example two multiplier structures) are hard for SAT and usually end as
+`simulation`; rewrites that keep the register names are proven quickly by induction.
 
 ### 6.8 Using rtlq in an LLM RTL-generation pipeline
 
@@ -545,11 +626,22 @@ Windows. The repository CI runs the tests on Ubuntu (Python 3.9 and 3.12) and on
   modelled only through fan-out.
 * The tool does not know the real system constraints (input/output delays, functional false paths).
   Declare exceptions or use `--llm`.
-* Gated and internally generated clocks are treated as ideal clocks; latches are treated as
-  flip-flops (with a warning).
+* Clocks are ideal: gated clocks are timed in the domain of their root clock, but clock-gating
+  enable checks and clock-tree insertion delay are not analysed; a flip-flop-divided clock is timed
+  over one source-clock cycle (conservative). Latches are treated as flip-flops (with a warning).
+* Black boxes are timed at their boundary only (setup at the inputs, clock-to-output at the
+  outputs); combinational paths through a macro are not modelled. With `--ignore-unknown-modules`
+  the port directions of an unknown module are inferred from connectivity (a port the parent drives
+  is an input); `.*` connections to unknown modules cannot be inferred and need a stub.
 * The bundled calibration was fitted on the public benchmark set against an open-source reference
   flow. With a commercial flow or library, run `rtlq calibrate` on about 20 of your own designs.
-* The equivalence check in `optimize` is a random simulation, not a formal proof.
+* The equivalence check in `optimize` proves equivalence from reset (or the all-zero state when the
+  design has no reset input); designs with several clocks are only simulated, and rewrites that swap
+  arithmetic architectures can exceed the SAT time budget (they are then rejected unless
+  `--verify sim`).
+* LLM-proposed false / multicycle paths cannot be proven by the tool (functional false paths need
+  sequential reasoning about the whole design); they stay advisory. They apply to the pair of
+  signals of the reported path, not to that single path through the logic.
 
 ## 9. Source layout
 
@@ -568,6 +660,7 @@ RTL_Quality/
 │   ├── liberty.py           # Liberty reader, NLDM tables, techgen
 │   ├── report.py            # text / HTML reports
 │   ├── llm.py               # review / optimize / context with Claude
+│   ├── equiv.py             # equivalence checking of rewrites (Yosys SAT / induction, simulation)
 │   ├── cpu.py               # CPU budget (affinity + thread limits)
 │   ├── prompts/             # AI prompts: system/user prompts, JSON schemas
 │   └── tech/                # nangate45.yaml, sky130hd.yaml, unit.yaml
@@ -588,7 +681,8 @@ python examples/make_bench.py      # regenerate the benchmark set
 ```
 
 The LLM-layer tests replace the Claude call with canned responses, so they run without network
-access or an API key. The `optimize` loop test needs `iverilog` and is skipped when it is not
+access or an API key. The `optimize` tests use the formal (Yosys) check; the simulation
+equivalence test needs `iverilog` and is skipped when it is not
 installed. Release notes: [CHANGELOG.md](CHANGELOG.md).
 
 ## 11. References

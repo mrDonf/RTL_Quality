@@ -7,6 +7,7 @@ All times are stored internally in picoseconds.
 from __future__ import annotations
 
 import copy
+import fnmatch
 import math
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,6 +28,10 @@ DEFAULTS: dict = {
     "load": {"fanout_delay": 4.0, "max_fanout": 8, "buffer_branching": 4},
     "sequential": {"clk_to_q": 90.0, "setup": 40.0, "enable_mux": True, "sync_reset_gate": True},
     "memory": {"style": "auto", "sram_min_bits": 4096, "sram_access": 400.0, "sram_setup": 100.0},
+    # instances of modules without a body (macros, SRAMs, hard IP): their inputs are endpoints and
+    # their outputs startpoints.  `default` applies to every module, other keys (module name or
+    # glob) override it; missing values fall back to sequential setup / clk_to_q.
+    "blackbox": {"default": {}},
     "arch": {
         "adder": "prefix", "multiplier": "booth", "booth_min_width": 8,
         "mux_chain": "restructure", "balance_chains": True,
@@ -68,6 +73,11 @@ def _scale_times(cfg: dict, f: float) -> None:
     clocks = cfg.get("constraints", {}).get("clocks", {}) or {}
     for k in list(clocks):
         clocks[k] = float(clocks[k]) * f
+    for mod in (cfg.get("blackbox") or {}).values():
+        if isinstance(mod, dict):
+            for k in ("setup", "clk_to_out"):
+                if isinstance(mod.get(k), (int, float)):
+                    mod[k] = float(mod[k]) * f
     for op, tbl in (cfg.get("operator_overrides") or {}).items():
         for w in list(tbl):
             tbl[w] = float(tbl[w]) * f
@@ -164,6 +174,18 @@ class Tech:
         if clock_name and clock_name in self.clock_periods:
             return self.clock_periods[clock_name]
         return self.period
+
+    def blackbox_timing(self, module: str) -> tuple[float, float]:
+        """(input setup, clock-to-output) in ps for instances of a body-less module."""
+        bb = self.cfg.get("blackbox") or {}
+        d = dict(bb.get("default") or {})
+        for k, v in bb.items():
+            if k != "default" and isinstance(v, dict) and fnmatch.fnmatchcase(module, str(k)):
+                d.update(v)
+                break
+        setup = float(d["setup"]) if d.get("setup") is not None else self.setup
+        cko = float(d["clk_to_out"]) if d.get("clk_to_out") is not None else self.clk_to_q
+        return setup, cko
 
     # ----------------------------------------------------------- load model
     def load_delay(self, fanout: int) -> float:

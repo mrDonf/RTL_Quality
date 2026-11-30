@@ -103,19 +103,17 @@ def _path_vectors(sta: STA, tech: Tech, top_k: int = 12) -> list:
             continue
         seen.add(key)
         vec = [0.0] * NCLS
-        for e in r.edges:
+        for e, d in zip(r.edges, r.delays):
             base = sta.ed[e]
             sc = tech.class_scale_list[g.e_cls[e]] or 1.0
             vec[g.e_cls[e]] += base / sc
-            extra = res["eff"][e] - base
+            extra = d - base
             if extra:
                 c2 = g.n_cls[g.e_dst[e]]
                 sc2 = tech.class_scale_list[c2] or 1.0
                 vec[c2] += extra / sc2
         sp = r.start
-        lph = sp.phase if (sp is not None and sp.domain) else 0.0
-        frac = (r.ep.phase - lph) % 1.0 or 1.0
-        out.append(PathVec((sp.arrival if sp else 0.0) + r.ep.setup + tech.uncertainty, vec, frac))
+        out.append(PathVec((sp.arrival if sp else 0.0) + r.ep.setup + tech.uncertainty, vec, r.window))
     return out
 
 
@@ -308,13 +306,16 @@ class Calibration:
         d["loo_pearson_R"] = ens.get("pearson_R")
         return d
 
+    def combine(self, word_period, sog_period):
+        """Ensemble of the two representations' min periods (weighted geometric mean)."""
+        if word_period and sog_period and word_period > 0 and sog_period > 0:
+            a = self.weight
+            return math.exp(a * math.log(word_period) + (1 - a) * math.log(sog_period))
+        return word_period or sog_period or None
+
     def predict(self, results: dict, tech: Tech):
         w, s = results.get("word"), results.get("sog")
-        if w and s and w.min_period > 0 and s.min_period > 0:
-            a = self.weight
-            return math.exp(a * math.log(w.min_period) + (1 - a) * math.log(s.min_period))
-        r = w or s
-        return r.min_period if r else None
+        return self.combine(w.min_period if w else None, s.min_period if s else None)
 
 
 def _with_scale(tech: Tech, sc: dict) -> Tech:

@@ -75,28 +75,28 @@ class ModelResult:
     graph_size: dict
     exceptions_applied: dict = field(default_factory=dict)
     endpoint_groups: dict = field(default_factory=dict)   # group -> worst (arrival+setup)
+    clocks: dict = field(default_factory=dict)            # capture clock -> period / min period / slack
+    untimed_endpoints: int = 0                            # endpoints reached only across clock domains
 
     def to_dict(self) -> dict:
         return asdict(self)
 
 
-def _period_frac(sp, ep) -> float:
-    lph = sp.phase if (sp is not None and sp.domain) else 0.0
-    f = (ep.phase - lph) % 1.0
-    return 1.0 if f <= 1e-9 else f
+def _cap_clock(ep, domains) -> str | None:
+    return ep.domain or (domains[0] if domains else None)
 
 
-def _steps(sta: STA, nl: Netlist, edges: list, eff: list, start_arr: float) -> list:
+def _steps(sta: STA, nl: Netlist, edges: list, delays: list, start_arr: float) -> list:
     g = sta.g
     steps = []
     t = start_arr
     cur = None
-    for e in edges:
+    for k, e in enumerate(edges):
         c = g.e_cell[e]
-        d = eff[e]
+        d = delays[k] if k < len(delays) else sta.ed[e]
         lv = g.e_lv[e]
-        if eff[e] != sta.ed[e] and sta.tg[g.e_dst[e]] > 0:
-            lv += round((eff[e] - sta.ed[e]) / sta.tg[g.e_dst[e]])
+        if d != sta.ed[e] and sta.tg[g.e_dst[e]] > 0:
+            lv += round((d - sta.ed[e]) / sta.tg[g.e_dst[e]])
         t += d
         src_lbl = g.label[g.e_src[e]]
         dst_lbl = g.label[g.e_dst[e]]
@@ -126,10 +126,10 @@ def _steps(sta: STA, nl: Netlist, edges: list, eff: list, start_arr: float) -> l
     return out
 
 
-def _path_report(rank, r: EndpointResult, sta, nl, eff) -> PathReport:
+def _path_report(rank, r: EndpointResult, sta, nl) -> PathReport:
     sp = r.start
     start_arr = sp.arrival if sp else 0.0
-    steps = _steps(sta, nl, r.edges, eff, start_arr)
+    steps = _steps(sta, nl, r.edges, r.delays, start_arr)
     lv = sum(s.levels for s in steps)
     ncell = len({s.cell for s in steps if s.cell != "-"})
     return PathReport(
@@ -151,7 +151,7 @@ def analyze_netlist(nl: Netlist, tech: Tech, mode: str, top_k: int = 5, exceptio
     res = sta.analyze(exceptions)
     t2 = time.time()
     eps: list[EndpointResult] = res["endpoints"]
-    eff = res["eff"]
+    domains = res["domains"]
     # worst path per endpoint group (e.g. one entry per register / port vector)
     picked, seen = [], set()
     for r in eps:
@@ -162,15 +162,28 @@ def analyze_netlist(nl: Netlist, tech: Tech, mode: str, top_k: int = 5, exceptio
         picked.append(r)
         if len(picked) >= top_k:
             break
-    paths = [_path_report(i + 1, r, sta, nl, eff) for i, r in enumerate(picked)]
-    cdc = [_path_report(i + 1, r, sta, nl, eff) for i, r in enumerate(res["cdc"][:3])]
-    # min period: worst (arrival + setup + uncertainty) / fraction-of-cycle
+    paths = [_path_report(i + 1, r, sta, nl) for i, r in enumerate(picked)]
+    cdc = [_path_report(i + 1, r, sta, nl) for i, r in enumerate(res["cdc"][:3])]
+    # min period: worst (arrival + setup + uncertainty) / number of capture periods available
+    # (fraction of a cycle for opposite-edge paths, N cycles for a multicycle-N path)
     min_period = 0.0
+    clocks: dict[str, dict] = {}
+    ep_need = []                      # (capture clock, need, window) per endpoint, for the ensemble
     for r in eps:
-        if r.note.startswith("multicycle"):
-            continue
-        need = (r.arrival + r.ep.setup + tech.uncertainty) / _period_frac(r.start, r.ep)
+        cap = _cap_clock(r.ep, domains)
+        need = (r.arrival + r.ep.setup + tech.uncertainty) / r.window
+        ep_need.append((cap, need, r.window))
         min_period = max(min_period, need)
+        ck = clocks.setdefault(cap or "*", {"period_ps": tech.period_for(cap), "min_period_ps": 0.0,
+                                            "wns_ps": POS, "n_endpoints": 0, "n_violating": 0})
+        ck["min_period_ps"] = max(ck["min_period_ps"], need)
+        ck["wns_ps"] = min(ck["wns_ps"], r.slack)
+        ck["n_endpoints"] += 1
+        ck["n_violating"] += r.slack < 0
+    for ck in clocks.values():
+        ck["min_period_ps"] = round(ck["min_period_ps"], 2)
+        ck["fmax_mhz"] = round(1e6 / ck["min_period_ps"], 2) if ck["min_period_ps"] > 0 else 0.0
+        ck["wns_ps"] = round(ck["wns_ps"], 2)
     groups: dict[str, float] = {}
     for r in eps:
         need = r.arrival + r.ep.setup
@@ -180,24 +193,22 @@ def analyze_netlist(nl: Netlist, tech: Tech, mode: str, top_k: int = 5, exceptio
     tns = sum(r.slack for r in eps if r.slack < 0)
     nviol = sum(1 for r in eps if r.slack < 0)
     crit = eps[0] if eps else None
-    # line-level annotation (slack / arrival of the worst arc of each RTL line)
-    arr, req = res["arr"], res["req"]
+    # line-level annotation (slack / arrival of the worst arc of each RTL line); the STA computes
+    # it per exception scenario, so false / multicycle / cross-domain paths are not mixed in
+    e_slack, e_arr = res["edge_slack"], res["edge_arrival"]
     cell_slack: dict[int, float] = {}
     cell_arr: dict[int, float] = {}
     for e in range(g.m):
         c = g.e_cell[e]
         if c < 0:
             continue
-        a = arr[g.e_src[e]]
-        rq = req[g.e_dst[e]]
-        if a == NEG or rq == POS:
+        s = e_slack[e]
+        if s == POS:
             continue
-        s = rq - (a + eff[e])
         if s < cell_slack.get(c, POS):
             cell_slack[c] = s
-        at = a + eff[e]
-        if at > cell_arr.get(c, NEG):
-            cell_arr[c] = at
+        if e_arr[e] > cell_arr.get(c, NEG):
+            cell_arr[c] = e_arr[e]
     for head, mem in b.merged.items():
         if head in cell_slack:
             for c in mem:
@@ -217,12 +228,22 @@ def analyze_netlist(nl: Netlist, tech: Tech, mode: str, top_k: int = 5, exceptio
     warnings = list(frontend_warnings or []) + b.warnings
     if loops:
         warnings.append(f"{len(res['loops'])} combinational loop(s) detected and cut for analysis")
+    untimed = len(res["cdc_only_endpoints"])
+    if untimed:
+        pairs = sorted({f"{r.start.domain if r.start else '?'} -> {_cap_clock(r.ep, domains)}" for r in res["cdc"]})
+        warnings.insert(0, f"{untimed} endpoint(s) are reached only through clock-domain crossings "
+                           f"({', '.join(pairs[:4])}{' ...' if len(pairs) > 4 else ''}) and are NOT timed; "
+                           "if these clocks are synchronous, check how the clock network is described")
+    unknown_clk = sorted(set(tech.clock_periods) - set(domains))
+    if unknown_clk:
+        warnings.append(f"clock period given for {', '.join(unknown_clk)} but the design clocks are "
+                        f"{', '.join(domains) or 'none'}")
     stats = {k: v for k, v in sorted(b.stats.items())}
     exc = {}
     if exceptions and not exceptions.empty():
         exc = {"false_paths": exceptions.false_paths, "multicycle": exceptions.multicycle,
                "disable_cells": exceptions.disable_cells}
-    return ModelResult(
+    out = ModelResult(
         mode=mode, top=nl.top, tech=tech.name, clock_period=tech.period,
         min_period=round(min_period, 2), fmax_mhz=round(1e6 / min_period, 2) if min_period > 0 else 0.0,
         wns=round(wns, 2), tns=round(tns, 2), n_endpoints=len(eps), n_violating=nviol,
@@ -233,8 +254,10 @@ def analyze_netlist(nl: Netlist, tech: Tech, mode: str, top_k: int = 5, exceptio
         runtime={"frontend_s": round(frontend_time, 3), "graph_s": round(t1 - t0, 3), "sta_s": round(t2 - t1, 3)},
         domains=res["domains"], graph_size={"nodes": g.n, "edges": g.m, "startpoints": len(g.starts),
                                             "endpoints": len(g.ends)},
-        exceptions_applied=exc, endpoint_groups=groups,
+        exceptions_applied=exc, endpoint_groups=groups, clocks=clocks, untimed_endpoints=untimed,
     )
+    out._ep_need = ep_need            # not serialised (one entry per endpoint)
+    return out
 
 
 @dataclass
@@ -263,12 +286,25 @@ def analyze_design(files: list[str], tech: Tech, top: str | None = None, modes=(
     fe_opts = fe_opts or FrontendOptions(top=top)
     if top and not fe_opts.top:
         fe_opts.top = top
-    results = {}
-    found_top = top
     if calibration is None:
         from .calibrate import Calibration
         calibration = Calibration.from_tech(tech)
     fes = run_frontends(files, list(modes), fe_opts)
+    sources = {}
+    for f in files:
+        try:
+            sources[str(Path(f).resolve())] = Path(f).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            pass
+    rep = _report_from_frontends(fes, files, tech, tuple(modes), top_k, exceptions, calibration, group_paths)
+    rep.sources = sources
+    rep._fe_opts = fe_opts
+    return rep
+
+
+def _report_from_frontends(fes, files, tech, modes, top_k, exceptions, calibration, group_paths) -> DesignReport:
+    results = {}
+    found_top = None
     for mode in modes:
         fr = fes[mode]
         found_top = fr.top
@@ -277,15 +313,37 @@ def analyze_design(files: list[str], tech: Tech, top: str | None = None, modes=(
         results[mode] = analyze_netlist(nl, tm, mode, top_k, exceptions, group_paths,
                                         fr.warnings if mode == modes[0] else [], fr.runtime_s)
     est = combine(results, tech, calibration)
-    sources = {}
-    for f in files:
-        try:
-            sources[str(Path(f).resolve())] = Path(f).read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            pass
-    return DesignReport(files=[str(Path(f).resolve()) for f in files], top=found_top or "?",
-                        tech=tech.summary(), results=results, estimate=est, sources=sources,
-                        calibration=calibration.describe() if calibration else None)
+    rep = DesignReport(files=[str(Path(f).resolve()) for f in files], top=found_top or "?",
+                       tech=tech.summary(), results=results, estimate=est,
+                       calibration=calibration.describe() if calibration else None)
+    # kept (not serialised) so that the same netlists can be re-analysed without Yosys
+    rep._fe, rep._tech, rep._calib, rep._exceptions = fes, tech, calibration, exceptions
+    rep._options = {"modes": modes, "top_k": top_k, "group_paths": group_paths}
+    return rep
+
+
+def merge_exceptions(*excs) -> Exceptions:
+    out = Exceptions()
+    for e in excs:
+        if e is None:
+            continue
+        out.false_paths += list(e.false_paths)
+        out.multicycle += list(e.multicycle)
+        out.disable_cells += list(e.disable_cells)
+    return out
+
+
+def reanalyze(rep: DesignReport, extra_exceptions: Exceptions | None = None, replace: bool = False) -> DesignReport:
+    """Re-run graph construction and STA on the netlists of `rep` (no new Yosys run), with the same
+    technology, calibration and options.  `extra_exceptions` are added to the report's own
+    exceptions (user exceptions are kept), or replace them when `replace` is true."""
+    opts = rep._options
+    exc = extra_exceptions if replace else merge_exceptions(rep._exceptions, extra_exceptions)
+    out = _report_from_frontends(rep._fe, rep.files, rep._tech, opts["modes"], opts["top_k"], exc, rep._calib,
+                                 opts["group_paths"])
+    out.sources = rep.sources
+    out._fe_opts = getattr(rep, "_fe_opts", None)
+    return out
 
 
 def combine(results: dict, tech: Tech, calibration=None) -> dict:
@@ -311,20 +369,51 @@ def combine(results: dict, tech: Tech, calibration=None) -> dict:
         est["sog_min_period_ps"] = s.min_period
         ratio = (s.min_period / w.min_period) if w.min_period > 0 else 1.0
         est["sog_to_word_ratio"] = round(ratio, 3)
-        est["model_agreement"] = "good" if 0.8 <= ratio <= 1.25 else ("fair" if 0.65 <= ratio <= 1.6 else "poor")
+        est["model_agreement"] = ("n/a" if not (w.min_period > 0 and s.min_period > 0) else
+                                  "good" if 0.8 <= ratio <= 1.25 else ("fair" if 0.65 <= ratio <= 1.6 else "poor"))
         est["range_ps"] = [round(min(w.min_period, s.min_period), 1), round(max(w.min_period, s.min_period), 1)]
-    if calibration is not None:
-        pred = calibration.predict(results, tech)
+    # per capture clock: nominal min period (calibrated ensemble when available)
+    ratio = {}
+    clocks = {}
+    pred = calibration.predict(results, tech) if calibration else None
+    for ck, bc in base.clocks.items():
+        p = bc["min_period_ps"]
         if pred is not None:
-            # calibrated ensemble becomes the nominal estimate
-            est["nominal_min_period_ps"] = round(pred, 2)
-            est["nominal_fmax_mhz"] = round(1e6 / pred, 2) if pred > 0 else 0.0
-            est["wns_ps"] = round(tech.period - pred, 2)
-            est["model"] = "calibrated ensemble" if (w and s) else f"calibrated {base.mode}"
-            est["calibration"] = calibration.describe()
-            loo = est["calibration"].get("loo_mape_pct")
-            if loo:
-                est["expected_error_pct"] = loo
+            pw = w.clocks.get(ck, {}).get("min_period_ps") if w else None
+            ps = s.clocks.get(ck, {}).get("min_period_ps") if s else None
+            pc = calibration.combine(pw, ps)
+            if pc is not None:
+                p = pc
+        ratio[ck] = (p / bc["min_period_ps"]) if bc["min_period_ps"] > 0 else 1.0
+        clocks[ck] = {"period_ps": bc["period_ps"], "min_period_ps": round(p, 2),
+                      "fmax_mhz": round(1e6 / p, 2) if p > 0 else 0.0}
+    if pred is not None:
+        # calibrated ensemble becomes the nominal estimate
+        est["nominal_min_period_ps"] = round(pred, 2)
+        est["nominal_fmax_mhz"] = round(1e6 / pred, 2) if pred > 0 else 0.0
+        est["model"] = "calibrated ensemble" if (w and s) else f"calibrated {base.mode}"
+        est["calibration"] = calibration.describe()
+        loo = est["calibration"].get("loo_mape_pct")
+        if loo:
+            est["expected_error_pct"] = loo
+    # slack / TNS / violations from ONE source: every endpoint of the nominal model, its arrival
+    # scaled by the ensemble factor of its capture clock, against that clock's own period
+    # (window = capture periods available: <1 for opposite-edge paths, N for multicycle-N)
+    slacks, per_ck = [], {}
+    for cap, need, win in getattr(base, "_ep_need", []):
+        key = cap or "*"
+        sl = win * (tech.period_for(cap) - need * ratio.get(key, 1.0))
+        slacks.append(sl)
+        if sl < per_ck.get(key, POS):
+            per_ck[key] = sl
+    for ck, v in clocks.items():
+        v["wns_ps"] = round(per_ck.get(ck, v["period_ps"]), 2)
+    est["wns_ps"] = round(min(slacks), 2) if slacks else 0.0
+    est["tns_ps"] = round(sum(x for x in slacks if x < 0), 2)
+    est["n_violating"] = sum(1 for x in slacks if x < 0)
+    est["n_endpoints"] = len(slacks)
+    est["clocks"] = clocks
+    est["untimed_endpoints"] = base.untimed_endpoints
     return est
 
 

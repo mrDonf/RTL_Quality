@@ -3,7 +3,7 @@
   rtlq analyze   design.v [more.v] [--top T] [--tech nangate45] [--clock 1000] [--html r.html] [--llm]
   rtlq batch     dir_or_files...  [--jobs 4] [--csv out.csv]       (rank many LLM candidates)
   rtlq context   design.v ... [--with-prompt] -o ctx.md            (prompt/context for any LLM)
-  rtlq optimize  design.v --top T [--iterations 2]                 (LLM rewrite + re-estimate + sim check)
+  rtlq optimize  design.v --top T [--iterations 2]                 (LLM rewrite + re-estimate + equivalence check)
   rtlq techgen   --liberty lib.lib -o mytech.yaml                  (per-gate delays from a .lib)
   rtlq calibrate --truth truth.csv --tech mytech -o calib.json     (fit model to your synthesis results)
   rtlq techs                                                       (list built-in technologies)
@@ -13,9 +13,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .cpu import cpu_budget, limit_cpus
@@ -32,8 +35,24 @@ def _tech(args):
     from .tech import Tech
 
     ov = {}
-    if getattr(args, "clock", None):
-        ov.setdefault("constraints", {})["clock_period"] = float(args.clock)
+    clk = getattr(args, "clock", None)
+    for c in (clk if isinstance(clk, list) else [clk] if clk else []):
+        name, eq, val = str(c).rpartition("=")
+        try:
+            ps = float(val)
+        except ValueError:
+            raise SystemExit(f"rtlq: --clock expects PS or NAME=PS, got {c!r}") from None
+        if eq:
+            ov.setdefault("constraints", {}).setdefault("clocks", {})[name] = ps
+        else:
+            ov.setdefault("constraints", {})["clock_period"] = ps
+    bb = {}
+    if getattr(args, "blackbox_setup", None) is not None:
+        bb["setup"] = float(args.blackbox_setup)
+    if getattr(args, "blackbox_clk_to_out", None) is not None:
+        bb["clk_to_out"] = float(args.blackbox_clk_to_out)
+    if bb:
+        ov["blackbox"] = {"default": bb}
     if getattr(args, "input_delay", None) is not None:
         ov.setdefault("constraints", {})["input_delay"] = float(args.input_delay)
     if getattr(args, "output_delay", None) is not None:
@@ -62,6 +81,7 @@ def _fe(args):
         k, _, v = d.partition("=")
         defs[k] = v
     return FrontendOptions(top=args.top, defines=defs, include_dirs=args.include or [],
+                           lib_dirs=getattr(args, "libdir", None) or [], lib_exts=getattr(args, "libext", None) or [],
                            datapath_merge=not args.no_datapath_merge, frontend=args.frontend,
                            ignore_unknown_modules=args.ignore_unknown_modules)
 
@@ -87,43 +107,153 @@ def _exceptions(args):
     return exc
 
 
+@dataclass
+class FileList:
+    files: list = field(default_factory=list)
+    incdirs: list = field(default_factory=list)
+    defines: dict = field(default_factory=dict)
+    libdirs: list = field(default_factory=list)
+    libexts: list = field(default_factory=list)
+    top: str | None = None
+    warnings: list = field(default_factory=list)
+
+
+# options whose value is the next token (when not attached): handled ones and ignored ones
+_FL_VALUE_OPTS = {"-f", "-F", "-I", "-D", "-v", "-y", "-top", "--top"}
+_FL_SKIP_VALUE = {"-l", "-o", "-L", "-work", "-timescale", "-Mdir", "-CFLAGS", "-LDFLAGS", "-P", "-G",
+                  "--Mdir", "-j", "--threads", "-mfcu"}
+_FL_VAR = re.compile(r"\$\((\w+)\)|\$\{(\w+)\}|\$(\w+)")
+
+
+def _fl_tokens(text: str) -> list:
+    """Tokens of a file list: /* */, // and # comments (at the start of a token) removed,
+    quotes honoured, $VAR / ${VAR} / $(VAR) expanded from the environment."""
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
+    toks = []
+    for line in text.splitlines():
+        line = re.sub(r"(^|\s)(//|#).*$", r"\1", line)
+        line = _FL_VAR.sub(lambda m: os.environ.get(m.group(1) or m.group(2) or m.group(3), m.group(0)), line)
+        cur, quote, have = [], None, False
+        for ch in line:
+            if quote:
+                if ch == quote:
+                    quote = None
+                else:
+                    cur.append(ch)
+            elif ch in "\"'":
+                quote, have = ch, True
+            elif ch.isspace():
+                if cur or have:
+                    toks.append("".join(cur))
+                cur, have = [], False
+            else:
+                cur.append(ch)
+        if cur or have:
+            toks.append("".join(cur))
+    return toks
+
+
+def parse_filelist(path: str, _depth: int = 0, relative_to_file: bool = True) -> FileList:
+    """Parse a simulator-style file list (VCS / Xcelium / Questa / Verilator / slang syntax):
+    sources, `-v lib.v`, `-y dir` + `+libext+.v`, `+incdir+a+b`, `-I dir` / `-Idir`,
+    `+define+A=1+B`, `-D A=1` / `-DA=1`, nested `-f list` / `-F list`, `-top name`.
+    Relative paths are resolved against the file list's directory, then the current directory
+    (-F lists are file-relative, -f lists are cwd-relative in most simulators: both work)."""
+    fl = FileList()
+    p = Path(path)
+    if _depth > 16:
+        raise SystemExit(f"rtlq: file list nesting too deep at {path}")
+    if not p.is_file():
+        raise SystemExit(f"rtlq: file list not found: {path}")
+    base = p.resolve().parent
+
+    def res(x: str) -> str:
+        q = Path(x)
+        if q.is_absolute():
+            return str(q)
+        for root in ((base, Path.cwd()) if relative_to_file else (Path.cwd(), base)):
+            if (root / q).exists():
+                return str((root / q).resolve())
+        return str((base / q).resolve())
+
+    def define(d: str):
+        k, _, v = d.partition("=")
+        if k:
+            fl.defines[k] = v
+
+    def merge(sub: FileList):
+        fl.files += sub.files
+        fl.incdirs += sub.incdirs
+        fl.defines.update(sub.defines)
+        fl.libdirs += sub.libdirs
+        fl.libexts += sub.libexts
+        fl.top = fl.top or sub.top
+        fl.warnings += sub.warnings
+
+    toks = _fl_tokens(p.read_text(encoding="utf-8", errors="replace"))
+    i = 0
+    while i < len(toks):
+        tok = toks[i]
+        i += 1
+        opt, val = tok, None
+        if tok in _FL_VALUE_OPTS or tok in _FL_SKIP_VALUE:
+            if i >= len(toks):
+                fl.warnings.append(f"{p.name}: option {tok} without a value")
+                break
+            val = toks[i]
+            i += 1
+        elif tok.startswith(("-I", "-D")) and len(tok) > 2:
+            opt, val = tok[:2], tok[2:]
+        elif tok.startswith(("-f", "-F")) and len(tok) > 2 and Path(res(tok[2:])).is_file():
+            opt, val = tok[:2], tok[2:]
+        elif tok.startswith("--top="):
+            opt, val = "-top", tok[6:]
+        if opt in ("-f", "-F"):
+            merge(parse_filelist(res(val), _depth + 1, relative_to_file=(opt == "-F")))
+        elif opt == "-I":
+            fl.incdirs.append(res(val))
+        elif opt == "-D":
+            define(val)
+        elif opt == "-v":
+            fl.files.append(res(val))
+        elif opt == "-y":
+            fl.libdirs.append(res(val))
+        elif opt in ("-top", "--top"):
+            fl.top = val
+        elif opt in _FL_SKIP_VALUE:
+            fl.warnings.append(f"{p.name}: ignored option {opt} {val}")
+        elif tok.startswith("+incdir+"):
+            fl.incdirs += [res(d) for d in tok[8:].split("+") if d]
+        elif tok.startswith("+define+"):
+            for d in tok[8:].split("+"):
+                define(d)
+        elif tok.startswith("+libext+"):
+            fl.libexts += [e for e in tok[8:].split("+") if e]
+        elif tok.startswith(("-", "+")):
+            fl.warnings.append(f"{p.name}: ignored option {tok}")
+        else:
+            fl.files.append(res(tok))
+    return fl
+
+
 def read_filelist(path: str) -> tuple[list, list, dict]:
-    """Parse a simulator-style file list: sources, +incdir+, +define+, -I, -D, nested -f."""
-    files, incs, defs = [], [], {}
-    base = Path(path).resolve().parent
-    for raw in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
-        line = raw.split("//")[0].split("#")[0].strip()
-        if not line:
-            continue
-        for tok in line.split():
-            if tok.startswith("+incdir+"):
-                incs += [str((base / d).resolve()) for d in tok[8:].split("+") if d]
-            elif tok.startswith("+define+"):
-                for d in tok[8:].split("+"):
-                    if d:
-                        k, _, v = d.partition("=")
-                        defs[k] = v
-            elif tok.startswith("-I"):
-                incs.append(str((base / tok[2:]).resolve()))
-            elif tok.startswith("-D"):
-                k, _, v = tok[2:].partition("=")
-                defs[k] = v
-            elif tok.startswith("-f") and len(tok) > 2:
-                f2, i2, d2 = read_filelist(str(base / tok[2:]))
-                files += f2
-                incs += i2
-                defs.update(d2)
-            elif not tok.startswith(("-", "+")):
-                files.append(str((base / tok).resolve()))
-    return files, incs, defs
+    """(sources, include directories, defines) of a file list - see parse_filelist."""
+    fl = parse_filelist(path)
+    return fl.files, fl.incdirs, fl.defines
 
 
 def _expand_inputs(args):
-    for fl in getattr(args, "filelist", None) or []:
-        f, i, d = read_filelist(fl)
-        args.files = list(args.files or []) + f
-        args.include = list(args.include or []) + i
-        args.define = list(args.define or []) + [f"{k}={v}" if v else k for k, v in d.items()]
+    for path in getattr(args, "filelist", None) or []:
+        fl = parse_filelist(path)
+        args.files = list(args.files or []) + fl.files
+        args.include = list(args.include or []) + fl.incdirs
+        args.define = list(args.define or []) + [f"{k}={v}" if v else k for k, v in fl.defines.items()]
+        args.libdir = list(getattr(args, "libdir", None) or []) + fl.libdirs
+        args.libext = list(getattr(args, "libext", None) or []) + fl.libexts
+        if fl.top and not getattr(args, "top", None):
+            args.top = fl.top
+        for w in fl.warnings:
+            print(f"rtlq: {w}", file=sys.stderr)
     if hasattr(args, "files") and not args.files and args.cmd not in ("batch", "techgen", "calibrate", "techs"):
         raise SystemExit("rtlq: no source files given (positional files or -f filelist)")
 
@@ -132,19 +262,27 @@ def _common(p):
     p.add_argument("files", nargs="*", help="Verilog/SystemVerilog source files")
     p.add_argument("--top", help="top module (default: auto-detect)")
     p.add_argument("--tech", default="nangate45", help="built-in tech name or path to a tech YAML")
-    p.add_argument("--clock", type=float, help="clock period constraint in ps")
+    p.add_argument("--clock", action="append", metavar="[NAME=]PS",
+                   help="clock period in ps; NAME=PS sets the period of one clock (repeatable), e.g. "
+                        "--clock 1000 --clock clk_fast=400")
     p.add_argument("--input-delay", type=float)
     p.add_argument("--output-delay", type=float)
     p.add_argument("--ignore-io", action="store_true", help="do not time input->reg / reg->output paths")
     p.add_argument("-D", "--define", action="append", help="Verilog define NAME[=VALUE]")
     p.add_argument("-I", "--include", action="append", help="include directory")
+    p.add_argument("-y", "--libdir", action="append", help="library directory searched for undefined modules")
+    p.add_argument("--libext", action="append", help="library file extension for -y (default .v/.sv)")
     p.add_argument("--arch", action="append", help="architecture override, e.g. adder=ripple, multiplier=array")
     p.add_argument("--gate", action="append", help="gate delay override in ps, e.g. nand2=18")
     p.add_argument("--no-datapath-merge", action="store_true", help="do not merge add/mul trees (alumacc)")
     p.add_argument("--frontend", default="auto", choices=["auto", "slang", "verilog"],
                    help="auto: slang (full SystemVerilog) when .sv files are given, else read_verilog")
-    p.add_argument("--ignore-unknown-modules", action="store_true", help="treat unknown modules as black boxes")
-    p.add_argument("-f", "--filelist", action="append", help="file list (.f) with sources, +incdir+, +define+")
+    p.add_argument("--ignore-unknown-modules", action="store_true",
+                   help="treat modules without a definition as black boxes (stubs are generated)")
+    p.add_argument("--blackbox-setup", type=float, help="setup (ps) of black-box / macro inputs")
+    p.add_argument("--blackbox-clk-to-out", type=float, help="clock-to-output (ps) of black-box / macro outputs")
+    p.add_argument("-f", "--filelist", action="append",
+                   help="file list (.f): sources, -v, -y, +libext+, +incdir+, -I, +define+, -D, nested -f/-F")
     p.add_argument("--calib", help="calibration JSON from `rtlq calibrate` (default: the one embedded in the tech)")
     p.add_argument("--cpus", type=int, default=None, help="max CPUs to use (default 4)")
 
@@ -164,8 +302,16 @@ def cmd_analyze(args):
         from .llm import review
 
         print("  running LLM review ...", file=sys.stderr)
+        # the what-if re-analysis reuses the netlists, calibration and user exceptions of `rep`;
+        # LLM-proposed exceptions never change rep.estimate (used by --fail-on-violation)
         rep.llm = review(rep, tech, args.files, rep.top, model=args.llm_model, effort=args.llm_effort,
-                         apply_exceptions=not args.no_llm_exceptions, top_k=args.top_k, fe_opts=_fe(args))
+                         apply_exceptions=not args.no_llm_exceptions, top_k=args.top_k, fe_opts=_fe(args),
+                         max_impact_pct=args.llm_max_impact, keep_comments=args.llm_keep_comments)
+        if args.llm_exceptions_out and not rep.llm.get("error"):
+            from .llm import proposals_yaml
+
+            Path(args.llm_exceptions_out).write_text(proposals_yaml(rep.llm), encoding="utf-8")
+            print(f"  LLM-proposed exceptions (for review) written to {args.llm_exceptions_out}", file=sys.stderr)
     if args.json:
         Path(args.json).write_text(json.dumps(rep.to_dict(), indent=1, default=str))
     if args.html:
@@ -236,9 +382,12 @@ def cmd_context(args):
     from .analyze import analyze_design
     from .llm import build_context, build_review_prompt
 
+    from .calibrate import Calibration
+
     rep = analyze_design(args.files, _tech(args), args.top, top_k=args.top_k, fe_opts=_fe(args),
-                         exceptions=_exceptions(args))
-    txt = build_review_prompt(rep, args.top_k) if args.with_prompt else build_context(rep, args.top_k)
+                         exceptions=_exceptions(args), calibration=Calibration.load(args.calib) if args.calib else None)
+    txt = (build_review_prompt(rep, args.top_k, keep_comments=args.keep_comments) if args.with_prompt else
+           build_context(rep, args.top_k, keep_comments=args.keep_comments or not args.strip_comments))
     if args.output:
         Path(args.output).write_text(txt, encoding="utf-8")
         print(f"context written to {args.output} ({len(txt)} chars)")
@@ -250,10 +399,14 @@ def cmd_context(args):
 def cmd_optimize(args):
     from .llm import optimize
 
+    from .calibrate import Calibration
+
     s = optimize(args.files, args.top, _tech(args), args.out, iterations=args.iterations, model=args.llm_model,
-                 effort=args.llm_effort, allow_latency_change=args.allow_latency_change,
-                 check_equiv=not args.no_equiv, fe_opts=_fe(args))
-    print(json.dumps({k: v for k, v in s.items() if k != "history"}, indent=1))
+                 effort=args.llm_effort, allow_latency_change=args.allow_latency_change, fe_opts=_fe(args),
+                 verify="none" if args.no_equiv else args.verify, exceptions=_exceptions(args),
+                 calibration=Calibration.load(args.calib) if args.calib else None, min_gain_pct=args.min_gain,
+                 equiv_depth=args.equiv_depth, equiv_timeout=args.equiv_timeout)
+    print(json.dumps({k: v for k, v in s.items() if k != "history"}, indent=1, default=str))
     return 0
 
 
@@ -332,8 +485,14 @@ def main(argv=None):
     p.add_argument("--llm", action="store_true", help="add Claude review (needs ANTHROPIC_API_KEY or `ant auth login`)")
     p.add_argument("--llm-model", default=None)
     p.add_argument("--llm-effort", default="high", choices=["low", "medium", "high", "xhigh", "max"])
-    p.add_argument("--no-llm-exceptions", action="store_true", help="do not re-analyse with LLM-proposed exceptions")
-    p.add_argument("--fail-on-violation", action="store_true", help="exit code 1 if slack < 0")
+    p.add_argument("--no-llm-exceptions", action="store_true", help="do not run the what-if STA with LLM-proposed exceptions")
+    p.add_argument("--llm-max-impact", type=float, default=25.0,
+                   help="flag LLM-proposed exceptions that cut the min period by more than this percent (default 25)")
+    p.add_argument("--llm-keep-comments", action="store_true",
+                   help="send RTL comments to the LLM (removed by default: a comment is not evidence)")
+    p.add_argument("--llm-exceptions-out", help="write the LLM-proposed exceptions to this YAML for human review")
+    p.add_argument("--fail-on-violation", action="store_true",
+                   help="exit code 1 if the worst slack < 0 (LLM proposals never change it)")
     p.set_defaults(fn=cmd_analyze)
 
     p = sub.add_parser("batch", help="analyse and rank many designs (one file per design)")
@@ -353,18 +512,31 @@ def main(argv=None):
     p.add_argument("-o", "--output")
     p.add_argument("--with-prompt", action="store_true",
                    help="prepend the review instructions and append the answer schema (paste into any LLM)")
+    p.add_argument("--keep-comments", action="store_true", help="keep RTL comments with --with-prompt")
+    p.add_argument("--strip-comments", action="store_true", help="remove RTL comments from the plain context")
     p.add_argument("--false-path", action="append")
     p.add_argument("--multicycle", action="append")
     p.add_argument("--disable", action="append")
     p.add_argument("--exceptions")
     p.set_defaults(fn=cmd_context)
 
-    p = sub.add_parser("optimize", help="LLM rewrite loop with fast timing feedback + simulation equivalence")
+    p = sub.add_parser("optimize", help="LLM rewrite loop with fast timing feedback + equivalence checking")
     _common(p)
     p.add_argument("--out", default="rtlq_opt")
     p.add_argument("--iterations", type=int, default=2)
-    p.add_argument("--allow-latency-change", action="store_true")
-    p.add_argument("--no-equiv", action="store_true")
+    p.add_argument("--allow-latency-change", action="store_true",
+                   help="allow pipelining (every output delayed by the declared number of cycles)")
+    p.add_argument("--verify", default="formal", choices=["formal", "sim", "none"],
+                   help="evidence needed to accept a rewrite: formal = SAT proof or bounded proof (default); "
+                        "sim = also random simulation when the formal check is inconclusive; none = no check")
+    p.add_argument("--no-equiv", action="store_true", help="same as --verify none")
+    p.add_argument("--min-gain", type=float, default=5.0, help="minimum estimated improvement in percent (default 5)")
+    p.add_argument("--equiv-depth", type=int, default=12, help="bounded-proof depth in cycles (default 12)")
+    p.add_argument("--equiv-timeout", type=float, default=120.0, help="formal check time limit in s (default 120)")
+    p.add_argument("--false-path", action="append")
+    p.add_argument("--multicycle", action="append")
+    p.add_argument("--disable", action="append")
+    p.add_argument("--exceptions")
     p.add_argument("--llm-model", default=None)
     p.add_argument("--llm-effort", default="high", choices=["low", "medium", "high", "xhigh", "max"])
     p.set_defaults(fn=cmd_optimize)

@@ -13,6 +13,14 @@ def _ps(v) -> str:
     return f"{v:,.0f}" if isinstance(v, (int, float)) else str(v)
 
 
+def _period_of(est) -> float:
+    """Period of the only clock (per-clock override included), else the default period."""
+    clocks = est.get("clocks") or {}
+    if len(clocks) == 1:
+        return next(iter(clocks.values()))["period_ps"]
+    return est["clock_period_ps"]
+
+
 def _fmt_path(p, indent="     ") -> list:
     out = [f" #{p.rank}  {p.startpoint} ({p.startpoint_kind}) -> {p.endpoint} ({p.endpoint_kind})"
            f"   arrival {_ps(p.arrival)} ps  required {_ps(p.required)} ps  slack {p.slack:+.0f} ps"
@@ -39,13 +47,26 @@ def format_text(rep, top_paths: int = 5, show_sog: bool = False) -> str:
     L.append(f" Technology  : {rep.tech['name']}   clock period {_ps(est['clock_period_ps'])} ps")
     L.append("-" * 100)
     mp = est["nominal_min_period_ps"]
-    L.append(f" Critical path (min clock period) : {_ps(mp)} ps   ->  Fmax ~ {est['nominal_fmax_mhz']:,.0f} MHz"
-             f"   [{est.get('model')}]")
+    if est.get("n_endpoints", 1) == 0:
+        L.append(" Critical path (min clock period) : no timed path (no endpoint is reached from a startpoint "
+                 "of the same clock)")
+    else:
+        L.append(f" Critical path (min clock period) : {_ps(mp)} ps   ->  Fmax ~ {est['nominal_fmax_mhz']:,.0f} MHz"
+                 f"   [{est.get('model')}]")
     if est.get("expected_error_pct"):
         L.append(f" Expected error (leave-one-out)   : +/-{est['expected_error_pct']:.0f}% (MAPE on the calibration set)")
-    lbl = f"Slack @ {_ps(est['clock_period_ps'])} ps"
+    clocks = est.get("clocks") or {}
+    multi = len(clocks) > 1
+    lbl = "Worst slack (all clocks)" if multi else f"Slack @ {_ps(_period_of(est))} ps"
     L.append(f" {lbl:<33s}: {est['wns_ps']:+,.0f} ps"
              + ("   ** TIMING VIOLATION **" if est["wns_ps"] < 0 else ""))
+    if multi:
+        for ck, v in clocks.items():
+            L.append(f"   clock {ck:<24.24s}   : period {_ps(v['period_ps'])} ps, min period {_ps(v['min_period_ps'])} ps"
+                     f" (Fmax ~ {v['fmax_mhz']:,.0f} MHz), slack {v['wns_ps']:+,.0f} ps")
+    if est.get("untimed_endpoints"):
+        L.append(f" ** {est['untimed_endpoints']} endpoint(s) NOT timed: reached only through clock-domain crossings"
+                 " (see warnings) **")
     w = rep.results.get("word")
     s = rep.results.get("sog")
     if w and s:
@@ -55,8 +76,9 @@ def format_text(rep, top_paths: int = 5, show_sog: bool = False) -> str:
     if base:
         L.append(f" Critical endpoint                : {est.get('critical_startpoint')} -> {est.get('critical_endpoint')}"
                  f"   data path {_ps(base.critical_data_delay)} ps, {base.critical_levels:.0f} gate levels")
-        L.append(f" Endpoints                        : {base.n_endpoints} ({base.n_violating} violating, "
-                 f"TNS {base.tns:,.0f} ps)   clocks: {', '.join(base.domains) or 'none (combinational)'}")
+        L.append(f" Endpoints                        : {est.get('n_endpoints', base.n_endpoints)} "
+                 f"({est.get('n_violating', base.n_violating)} violating, TNS {est.get('tns_ps', base.tns):,.0f} ps)"
+                 f"   clocks: {', '.join(base.domains) or 'none (combinational)'}")
         st = base.stats
         inv = []
         for k, lbl in (("_ff_bits", "FF bits"), ("_latch_bits", "latch bits"), ("_mem_bits", "memory bits"),
@@ -116,13 +138,23 @@ def format_llm(llm: dict) -> list:
                      f" (expected -{o.get('expected_improvement_pct', 0):.0f}%){lat}")
     for q in rv.get("quality_issues", []):
         L.append(f"   [{q.get('severity')}] {q.get('location')}: {q.get('issue')}")
+    props = llm.get("exception_proposals") or []
+    if props:
+        L.append("   Exceptions proposed by the LLM (claims, NOT verified):")
+        for p in props:
+            what = f"{p['verdict']}{' x' + str(p['cycles']) if p.get('cycles') else ''} {p.get('from')} -> {p.get('to')}"
+            st = "proposed" if p["status"] == "proposed" else f"rejected: {p.get('rejected_because')}"
+            L.append(f"   - path #{p.get('path_id')}: {what}  [{st}]")
     if llm.get("after_exceptions"):
         a = llm["after_exceptions"]
-        L.append(f"   Re-analysis with LLM-identified exceptions: min period {a['min_period_ps']:.0f} ps "
-                 f"(was {a['before_ps']:.0f} ps); exceptions: {json.dumps(a['exceptions'])}")
+        L.append(f"   What-if with the proposed exceptions (on top of yours): min period {a['min_period_ps']:.0f} ps "
+                 f"(estimate {a['before_ps']:.0f} ps, {a['change_pct']:+.0f}%)"
+                 + (f"  ** {a['flag']} **" if a.get("flag") else ""))
+        L.append("   (advisory: the estimate and the slack check above are unchanged; review the proposals and "
+                 "pass the ones you accept with --exceptions)")
     if llm.get("adjusted"):
         a = llm["adjusted"]
-        L.append(f"   LLM-adjusted estimate (bounded +/-30%): {a['min_period_ps']:.0f} ps  ({a['note']})")
+        L.append(f"   LLM-adjusted estimate (bounded +/-30%, advisory): {a['min_period_ps']:.0f} ps  ({a['note']})")
     return L
 
 
@@ -159,14 +191,22 @@ def format_html(rep) -> str:
     s = rep.results.get("sog")
     base = w or s
     e = html.escape
-    period = est["clock_period_ps"]
+    period = _period_of(est)
     wns = est["wns_ps"]
+    clocks = est.get("clocks") or {}
     cards = [
         ("Critical path (min period)", f"{_ps(est['nominal_min_period_ps'])} ps", ""),
         ("Estimated Fmax", f"{est['nominal_fmax_mhz']:,.0f} MHz", ""),
-        (f"Slack @ {_ps(period)} ps", f"{wns:+,.0f} ps", "bad" if wns < 0 else "ok"),
+        ("Worst slack (all clocks)" if len(clocks) > 1 else f"Slack @ {_ps(period)} ps", f"{wns:+,.0f} ps",
+         "bad" if wns < 0 else "ok"),
         ("Gate levels (critical)", f"{base.critical_levels:.0f}" if base else "-", ""),
     ]
+    if len(clocks) > 1:
+        for ck, v in clocks.items():
+            cards.append((f"{ck} @ {_ps(v['period_ps'])} ps", f"{_ps(v['min_period_ps'])} ps, {v['wns_ps']:+,.0f}",
+                          "bad" if v["wns_ps"] < 0 else "ok"))
+    if est.get("untimed_endpoints"):
+        cards.append(("Endpoints NOT timed (CDC only)", f"{est['untimed_endpoints']}", "warn"))
     if est.get("expected_error_pct"):
         cards.append(("Expected error (LOO)", f"+/-{est['expected_error_pct']:.0f}%", ""))
     if w and s:

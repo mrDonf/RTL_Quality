@@ -21,7 +21,9 @@ classifiers = [
 ]
 dependencies = [
     "pyyaml>=6",
-    "yowasp-yosys>=0.40",   # Yosys + yosys-slang (SystemVerilog) as a portable WebAssembly wheel
+    # Yosys + yosys-slang (SystemVerilog) as a portable WebAssembly wheel.  Pinned to the tested
+    # release line: yosys-slang changes behaviour between releases (CI also runs the latest weekly).
+    "yowasp-yosys>=0.71,<0.72",
 ]
 
 [project.optional-dependencies]
