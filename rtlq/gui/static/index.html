@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="rtlq-token" content="__RTLQ_TOKEN__">
+<title>rtlq - RTL timing</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo" aria-hidden="true"></span>rtlq <small data-i18n="appName">RTL timing</small></div>
+  <div id="designChip" class="chip" hidden></div>
+  <div id="whatifChip" class="chip warn" hidden></div>
+  <span class="spacer"></span>
+  <button id="btnNew" class="btn" data-i18n="newAnalysis">New analysis</button>
+  <div class="menu" id="menuExport" hidden>
+    <button class="btn ghost" id="btnExport" data-i18n="export">Export</button>
+    <div class="menu-body" id="exportBody"></div>
+  </div>
+  <select id="lang" class="btn ghost" aria-label="language"><option value="en">EN</option><option value="vi">VI</option></select>
+  <button id="btnTheme" class="btn ghost" title="Light / dark" aria-label="theme">&#9680;</button>
+  <button id="btnQuit" class="btn ghost" title="Stop the server" aria-label="quit">&#9211;</button>
+</header>
+
+<!-- ============================================================ new analysis -->
+<main id="welcome" class="welcome">
+  <form id="form" class="card form" autocomplete="off">
+    <h1 data-i18n="formTitle">Estimate the critical path of an RTL design</h1>
+    <p class="sub" data-i18n="formSub">No synthesis needed: pick the RTL, press Analyze, then explore the register-to-register graph.</p>
+
+    <section>
+      <label class="lbl" data-i18n="files">1. Design files</label>
+      <div id="fileChips" class="chips"></div>
+      <div class="row">
+        <button type="button" class="btn" id="btnBrowse" data-i18n="browse">Browse files&hellip;</button>
+        <div class="menu"><button type="button" class="btn" id="btnExamples" data-i18n="examples">Examples &#9662;</button>
+          <div class="menu-body" id="exampleBody"></div></div>
+        <input id="pathInput" class="grow" type="text" spellcheck="false" data-i18n-ph="pathPh" placeholder="or paste a path (file or .f list) and press Enter">
+      </div>
+    </section>
+
+    <section class="grid2">
+      <div>
+        <label class="lbl" for="top" data-i18n="top">2. Top module</label>
+        <input id="top" type="text" spellcheck="false" data-i18n-ph="topPh" placeholder="auto-detect">
+      </div>
+      <div>
+        <label class="lbl" for="tech" data-i18n="tech">3. Technology</label>
+        <select id="tech"></select>
+      </div>
+      <div>
+        <label class="lbl" for="clock" data-i18n="clockPeriod">Clock period (ps)</label>
+        <input id="clock" type="text" inputmode="decimal" spellcheck="false" data-i18n-ph="clockPh" placeholder="technology default">
+      </div>
+      <div class="chk">
+        <label><input type="checkbox" id="fast"> <span data-i18n="fast">Fast mode (word-level model only)</span></label>
+      </div>
+    </section>
+
+    <details class="adv">
+      <summary data-i18n="advanced">Advanced options</summary>
+      <div class="grid2">
+        <div><label class="lbl" for="defines" data-i18n="defines">Defines (one per line, NAME or NAME=VALUE)</label>
+          <textarea id="defines" rows="3" spellcheck="false"></textarea></div>
+        <div><label class="lbl" for="includes" data-i18n="includes">Include directories (one per line)</label>
+          <textarea id="includes" rows="3" spellcheck="false"></textarea></div>
+        <div class="span2"><label class="lbl" for="exceptions" data-i18n="exceptions">Timing exceptions</label>
+          <textarea id="exceptions" rows="3" spellcheck="false" placeholder="false_path  ra:zero&#10;multicycle  cfg*:state*:2&#10;disable    file.v:42"></textarea>
+          <div class="hint" data-i18n="excHint">false_path FROM:TO, multicycle FROM:TO:N, disable PATTERN. Patterns are globs on signal names (*, ?, {a,b}, name[7:0]).</div></div>
+        <div><label class="lbl" for="frontend" data-i18n="frontend">Front end</label>
+          <select id="frontend"><option value="auto">auto</option><option value="slang">slang (SystemVerilog)</option><option value="verilog">read_verilog</option></select></div>
+        <div class="chk"><label><input type="checkbox" id="ignoreUnknown"> <span data-i18n="blackbox">Unknown modules are black boxes</span></label>
+          <label><input type="checkbox" id="ignoreIo"> <span data-i18n="ignoreIo">Do not time input/output paths</span></label></div>
+      </div>
+    </details>
+
+    <div class="row end">
+      <button type="button" class="btn ghost" id="btnCancelNew" hidden data-i18n="cancel">Cancel</button>
+      <button type="submit" class="btn primary big" id="btnRun" data-i18n="analyze">Analyze</button>
+    </div>
+    <div id="formError" class="error" hidden></div>
+  </form>
+</main>
+
+<!-- ============================================================ results -->
+<main id="app" class="app" hidden>
+  <aside id="side" class="side">
+    <div id="cards" class="cards"></div>
+    <div class="side-head">
+      <input id="epFilter" type="search" data-i18n-ph="filterPh" placeholder="Filter endpoints&hellip;">
+      <label class="chk-s"><input type="checkbox" id="onlyViol"> <span data-i18n="violOnly">violating only</span></label>
+    </div>
+    <ul id="epList" class="eplist"></ul>
+  </aside>
+
+  <section id="center" class="center">
+    <nav class="tabs" id="tabs" role="tablist">
+      <button class="tab on" data-tab="reg" data-i18n="tabReg">Reg2Reg</button>
+      <button class="tab" data-tab="ops" data-i18n="tabOps">Operators</button>
+      <button class="tab" data-tab="paths" data-i18n="tabPaths">Paths</button>
+      <button class="tab" data-tab="src" data-i18n="tabSrc">Source</button>
+      <button class="tab" data-tab="sug"><span data-i18n="tabSug">Suggestions</span> <span class="badge" id="sugBadge" hidden></span></button>
+      <span class="spacer"></span>
+      <span class="keys sub" data-i18n="shortcuts">Keys: F fit, C critical path, Esc clear, 1-5 tabs</span>
+    </nav>
+    <div id="views" class="views">
+      <div id="v-reg" class="view on">
+        <div class="vbar" id="barReg"></div>
+        <div class="canvas"><svg id="svgReg" class="svg" tabindex="0"></svg><div class="legend" id="legReg"></div><div class="zoom" id="zoomReg"></div></div>
+      </div>
+      <div id="v-ops" class="view">
+        <div class="vbar" id="barOps"></div>
+        <div class="canvas"><svg id="svgOps" class="svg" tabindex="0"></svg><div class="legend" id="legOps"></div><div class="zoom" id="zoomOps"></div></div>
+      </div>
+      <div id="v-paths" class="view scroll"></div>
+      <div id="v-src" class="view"><div class="vbar" id="barSrc"></div><div id="srcBody" class="srcbody"></div></div>
+      <div id="v-sug" class="view scroll"></div>
+    </div>
+  </section>
+
+  <aside id="detail" class="detail"></aside>
+</main>
+
+<div id="busy" class="busy" hidden>
+  <div class="busy-card">
+    <div class="spin" id="spin"></div>
+    <div class="busy-t" id="busyTitle"></div>
+    <div class="busy-s" id="busyStage"></div>
+    <pre id="busyErr" class="error" hidden></pre>
+    <button class="btn" id="busyClose" hidden data-i18n="close">Close</button>
+  </div>
+</div>
+
+<dialog id="dlgFs" class="dlg">
+  <div class="dlg-head">
+    <button class="btn ghost" id="fsUp" title="Parent folder">&#8593;</button>
+    <input id="fsPath" type="text" spellcheck="false">
+    <label class="chk-s"><input type="checkbox" id="fsAll"> <span data-i18n="allFiles">all files</span></label>
+  </div>
+  <ul id="fsList" class="fslist"></ul>
+  <div class="dlg-foot">
+    <span id="fsCount" class="sub"></span>
+    <span class="spacer"></span>
+    <button class="btn ghost" id="fsCancel" data-i18n="cancel">Cancel</button>
+    <button class="btn primary" id="fsOk" data-i18n="add">Add selected</button>
+  </div>
+</dialog>
+
+<div id="tip" class="tip" hidden></div>
+<div id="toast" class="toast" hidden></div>
+<noscript>This interface needs JavaScript.</noscript>
+<script src="/static/app.js"></script>
+</body>
+</html>

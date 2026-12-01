@@ -141,8 +141,23 @@ def _path_report(rank, r: EndpointResult, sta, nl) -> PathReport:
         setup=round(r.ep.setup, 2), gate_levels=round(lv, 1), n_cells=ncell, steps=steps, note=r.note)
 
 
+@dataclass
+class GraphContext:
+    """Objects behind a ModelResult, kept only on request (`keep_graph`) for interactive viewers
+    (rtlq gui): the netlist, the timing graph, the STA and its per-endpoint results."""
+    nl: Netlist
+    tech: Tech
+    builder: Builder
+    graph: object
+    sta: STA
+    endpoints: list                   # EndpointResult, worst slack first
+    cell_slack: dict                  # cell index -> worst slack of its arcs (ps)
+    cell_arr: dict                    # cell index -> latest arrival at its arcs (ps)
+
+
 def analyze_netlist(nl: Netlist, tech: Tech, mode: str, top_k: int = 5, exceptions: Exceptions | None = None,
-                    group_paths: bool = True, frontend_warnings=None, frontend_time=0.0) -> ModelResult:
+                    group_paths: bool = True, frontend_warnings=None, frontend_time=0.0,
+                    keep_graph: bool = False) -> ModelResult:
     t0 = time.time()
     b = Builder(nl, tech, mode)
     g = b.build()
@@ -257,6 +272,7 @@ def analyze_netlist(nl: Netlist, tech: Tech, mode: str, top_k: int = 5, exceptio
         exceptions_applied=exc, endpoint_groups=groups, clocks=clocks, untimed_endpoints=untimed,
     )
     out._ep_need = ep_need            # not serialised (one entry per endpoint)
+    out._ctx = GraphContext(nl, tech, b, g, sta, eps, cell_slack, cell_arr) if keep_graph else None
     return out
 
 
@@ -270,39 +286,50 @@ class DesignReport:
     sources: dict = field(default_factory=dict)
     llm: dict | None = None
     calibration: dict | None = None
+    suggestions: list = field(default_factory=list)   # rule-based RTL change suggestions (rtlq.advise)
 
     def to_dict(self) -> dict:
         return {
             "files": self.files, "top": self.top, "tech": self.tech,
             "estimate": self.estimate,
             "results": {k: v.to_dict() for k, v in self.results.items()},
+            "suggestions": self.suggestions,
             "llm": self.llm, "calibration": self.calibration,
         }
 
 
 def analyze_design(files: list[str], tech: Tech, top: str | None = None, modes=("word", "sog"),
                    top_k: int = 5, exceptions: Exceptions | None = None, fe_opts: FrontendOptions | None = None,
-                   calibration=None, group_paths: bool = True) -> DesignReport:
+                   calibration=None, group_paths: bool = True, keep_graph: bool = False,
+                   progress=None) -> DesignReport:
+    """`keep_graph` keeps the netlist / timing graph / STA behind each result (for interactive
+    viewers); `progress(stage)` is called with 'frontend' and 'timing' when those steps start."""
     fe_opts = fe_opts or FrontendOptions(top=top)
     if top and not fe_opts.top:
         fe_opts.top = top
     if calibration is None:
         from .calibrate import Calibration
         calibration = Calibration.from_tech(tech)
+    if progress:
+        progress("frontend")
     fes = run_frontends(files, list(modes), fe_opts)
+    if progress:
+        progress("timing")
     sources = {}
     for f in files:
         try:
             sources[str(Path(f).resolve())] = Path(f).read_text(encoding="utf-8", errors="replace")
         except OSError:
             pass
-    rep = _report_from_frontends(fes, files, tech, tuple(modes), top_k, exceptions, calibration, group_paths)
+    rep = _report_from_frontends(fes, files, tech, tuple(modes), top_k, exceptions, calibration, group_paths,
+                                 keep_graph)
     rep.sources = sources
     rep._fe_opts = fe_opts
     return rep
 
 
-def _report_from_frontends(fes, files, tech, modes, top_k, exceptions, calibration, group_paths) -> DesignReport:
+def _report_from_frontends(fes, files, tech, modes, top_k, exceptions, calibration, group_paths,
+                           keep_graph: bool = False) -> DesignReport:
     results = {}
     found_top = None
     for mode in modes:
@@ -311,14 +338,17 @@ def _report_from_frontends(fes, files, tech, modes, top_k, exceptions, calibrati
         nl = Netlist(fr.netlist_json, fr.top)
         tm = calibration.tech_for(tech, mode) if calibration else tech
         results[mode] = analyze_netlist(nl, tm, mode, top_k, exceptions, group_paths,
-                                        fr.warnings if mode == modes[0] else [], fr.runtime_s)
+                                        fr.warnings if mode == modes[0] else [], fr.runtime_s, keep_graph)
     est = combine(results, tech, calibration)
     rep = DesignReport(files=[str(Path(f).resolve()) for f in files], top=found_top or "?",
                        tech=tech.summary(), results=results, estimate=est,
                        calibration=calibration.describe() if calibration else None)
+    from .advise import suggest
+
+    rep.suggestions = suggest(rep)
     # kept (not serialised) so that the same netlists can be re-analysed without Yosys
     rep._fe, rep._tech, rep._calib, rep._exceptions = fes, tech, calibration, exceptions
-    rep._options = {"modes": modes, "top_k": top_k, "group_paths": group_paths}
+    rep._options = {"modes": modes, "top_k": top_k, "group_paths": group_paths, "keep_graph": keep_graph}
     return rep
 
 
@@ -340,7 +370,7 @@ def reanalyze(rep: DesignReport, extra_exceptions: Exceptions | None = None, rep
     opts = rep._options
     exc = extra_exceptions if replace else merge_exceptions(rep._exceptions, extra_exceptions)
     out = _report_from_frontends(rep._fe, rep.files, rep._tech, opts["modes"], opts["top_k"], exc, rep._calib,
-                                 opts["group_paths"])
+                                 opts["group_paths"], opts.get("keep_graph", False))
     out.sources = rep.sources
     out._fe_opts = getattr(rep, "_fe_opts", None)
     return out

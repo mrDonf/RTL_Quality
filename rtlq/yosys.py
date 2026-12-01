@@ -31,11 +31,28 @@ class YosysError(RuntimeError):
     pass
 
 
+FROZEN_YOSYS_FLAG = "--rtlq-yowasp-yosys"
+
+
+def run_frozen_yosys(argv: list) -> int:
+    """Entry point of the packaged app when it is started as the Yosys child process."""
+    if sys.stdout is None:                           # windowed executable without a console
+        sys.stdout = open(os.devnull, "w")
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w")
+    import yowasp_yosys
+
+    return yowasp_yosys.run_yosys(list(argv))
+
+
 def find_yosys() -> list[str]:
     """Return the command prefix used to launch Yosys."""
     env = os.environ.get("RTLQ_YOSYS")
     if env:
         return [env]
+    if getattr(sys, "frozen", False):
+        # packaged desktop app (PyInstaller): the app's own executable runs the bundled YoWASP Yosys
+        return [sys.executable, FROZEN_YOSYS_FLAG]
     exe = shutil.which("yosys")
     if exe:
         return [exe]
@@ -244,7 +261,10 @@ def _run_yosys(script: str, workdir: str, name: str, timeout: float) -> tuple[in
     fwd = lambda p: str(Path(p).resolve()).replace("\\", "/")  # noqa: E731  (WASI needs forward slashes)
     cmd = find_yosys() + ["-q", "-l", fwd(log_path), "-s", fwd(script_path)]
     try:
-        proc = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, timeout=timeout, errors="replace")
+        # no console window flashing up when called from a windowed app (rtlq gui, packaged app)
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
+        proc = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, timeout=timeout, errors="replace",
+                              stdin=subprocess.DEVNULL, creationflags=flags)
     except subprocess.TimeoutExpired as exc:
         raise YosysError(f"Yosys timed out after {timeout}s") from exc
     log = Path(log_path).read_text(encoding="utf-8", errors="replace") if Path(log_path).exists() else ""

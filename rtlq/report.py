@@ -98,6 +98,13 @@ def format_text(rep, top_paths: int = 5, show_sog: bool = False) -> str:
         if r.cdc_paths:
             L.append(f" Clock-domain crossings (not timed): " + "; ".join(
                 f"{p.startpoint}({p.launch_clock}) -> {p.endpoint}({p.capture_clock})" for p in r.cdc_paths))
+    if getattr(rep, "suggestions", None):
+        L.append("-" * 100)
+        L.append(" Suggested RTL changes (rule-based, from the critical paths; rtlq does not edit the design)")
+        for h in rep.suggestions[:4]:
+            lat = ", latency +" if h.get("changes_latency") else ""
+            L.append(f"   - {h['title']} @ {', '.join(h['lines'][:3]) or h.get('endpoint')}: {h['why']}")
+            L.append(f"     -> {h['technique']}{lat}")
     if base and (base.warnings or base.loops):
         L.append("-" * 100)
         L.append(" Warnings / RTL quality issues")
@@ -131,11 +138,13 @@ def format_llm(llm: dict) -> list:
         L.append(f"   caveat (path #{c.get('path_id')}): {c.get('issue')} -> likely {c.get('direction')} "
                  f"~{c.get('magnitude_pct', 0):.0f}%")
     if rv.get("optimizations"):
-        L.append("   Suggested optimisations:")
+        L.append("   Suggested RTL changes (to apply by hand; the tool does not rewrite the design):")
         for o in rv["optimizations"]:
             lat = " [changes latency]" if o.get("changes_latency") else ""
             L.append(f"   * {o.get('technique')} @ {o.get('location')}: {o.get('description')}"
                      f" (expected -{o.get('expected_improvement_pct', 0):.0f}%){lat}")
+            for ln in str(o.get("rtl_sketch") or "").strip().splitlines()[:16]:
+                L.append(f"       | {ln}")
     for q in rv.get("quality_issues", []):
         L.append(f"   [{q.get('severity')}] {q.get('location')}: {q.get('issue')}")
     props = llm.get("exception_proposals") or []
@@ -233,6 +242,14 @@ def format_html(rep) -> str:
                          f"<td>{e(', '.join(st.src))}</td><td>{e(st.to_sig)}</td></tr>")
             H.append(f"<tr><td class='n'>{p.setup:.0f}</td><td class='n'>{p.arrival + p.setup:.0f}</td>"
                      f"<td>setup / output delay</td><td></td><td>{e(p.endpoint)}</td></tr></table></div></details>")
+    if getattr(rep, "suggestions", None):
+        H.append("<h2>Suggested RTL changes</h2><p class='sub'>Rule-based, from the critical paths. rtlq does not "
+                 "edit the design: apply the changes you accept and analyse again.</p><ul>")
+        for h in rep.suggestions:
+            H.append(f"<li><b>{e(h['title'])}</b> @ {e(', '.join(h['lines'][:4]))}: {e(h['why'])} &rarr; "
+                     f"{e(h['technique'])}{' (changes latency)' if h.get('changes_latency') else ''}"
+                     f"<details><summary>pattern</summary><pre class='src'>{e(h['sketch'])}</pre></details></li>")
+        H.append("</ul>")
     if rep.llm and not rep.llm.get("error"):
         rv = rep.llm.get("review") or {}
         H.append("<h2>LLM review</h2>")
@@ -243,8 +260,11 @@ def format_html(rep) -> str:
             items.append(f"<li><b>path #{p.get('path_id')}</b>: {e(str(p.get('verdict')))} "
                          f"({p.get('confidence', 0):.2f}) &ndash; {e(p.get('reason', ''))}</li>")
         for o in rv.get("optimizations", []):
+            sketch = str(o.get("rtl_sketch") or "").strip()
             items.append(f"<li><b>{e(o.get('technique', ''))}</b> @ {e(o.get('location', ''))}: "
-                         f"{e(o.get('description', ''))}</li>")
+                         f"{e(o.get('description', ''))} (expected -{float(o.get('expected_improvement_pct') or 0):.0f}%"
+                         f"{', changes latency' if o.get('changes_latency') else ''})"
+                         + (f"<pre class='src'>{e(sketch)}</pre>" if sketch else "") + "</li>")
         for q in rv.get("quality_issues", []):
             items.append(f"<li><b>[{e(q.get('severity', ''))}]</b> {e(q.get('location', ''))}: {e(q.get('issue', ''))}</li>")
         if items:

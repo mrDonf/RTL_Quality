@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+**Desktop application (`rtlq gui`, standalone `rtlq.exe`).** A native window (pywebview: WebView2 /
+WebKit, no web server, no network port) with a Reg2Reg graph, an operator graph per endpoint or
+register pair, path tables, the slack-annotated source and the suggestions; native file / save
+dialogs, the same options as `rtlq analyze`, a one-click what-if (false path) re-timing without a
+new Yosys run, HTML / JSON export, light / dark theme, English / Vietnamese, keyboard shortcuts.
+`packaging/build_app.py` builds a self-contained app folder (Python, engine, Yosys WebAssembly,
+GUI; about 150 MB) and checks it by opening the window on an example; `rtlq-gui` is the console-less
+launcher of a Python install. `rtlq gui --web` serves the same page to a browser instead (local
+server, random access token, Host check). Yosys runs without a console window from the app.
+See README section 6.9.
+
+* Engine hooks used by the GUI (results of `rtlq analyze` are unchanged):
+  `analyze_design(..., keep_graph=True, progress=...)` keeps the netlist, timing graph and STA behind
+  each result; `STA.analyze(start_filter=..., end_filter=...)` times only the paths between chosen
+  startpoints and endpoints, with the same exception / multicycle / clock-domain semantics, and a
+  restricted run keeps the arc delays of the full run (a tree is balanced for all its inputs, so a
+  path does not get faster because other inputs are left out).
+
 Timing-semantics fixes (results on designs without exceptions, gated clocks or black boxes are
 unchanged: identical on the 31 benchmarks and on DMA-350 / I2C / DDR4).
 
@@ -37,21 +55,22 @@ unchanged: identical on the 31 benchmarks and on DMA-350 / I2C / DDR4).
 * `yowasp-yosys` pinned to the tested release line (`>=0.71,<0.72`); a weekly CI job tests the newest
   release.
 
-LLM layer: claims are checked, rewrites must be proven.
+LLM layer: claims are checked, RTL changes are only suggested.
 
-* **`optimize` is fail-closed.** A rewrite is accepted only when it keeps the port list, follows the
-  latency policy (a declared latency change is no longer a way around the check), elaborates, still
-  has timed paths, improves the best estimate by `--min-gain` (5%) and passes the equivalence check
-  at the `--verify` level. Previously a declared latency change or a missing `iverilog` skipped the
-  check and the candidate was accepted (an all-zero rewrite was reported as "1132 → 0 ps").
-* **Formal equivalence with Yosys** (new `rtlq/equiv.py`, no extra install): structural induction
-  with a bounded base case over every paired signal, a SAT bounded model check of the outputs from
-  reset with counterexamples, and temporal induction; latency changes are checked against the
-  original delayed by the declared cycles. Random simulation (4 seeds x 2000 cycles with corner
-  values) adds coverage and is the explicit `--verify sim` fallback; it now passes the defines /
-  include directories, checks the simulator exit code and trace length, and handles time-outs.
-* Rejection reasons (counterexample, elaboration error, policy) are fed back to the LLM in the next
-  round; `optimize` honours `--exceptions` / `--calib`.
+* **Removed: `rtlq optimize`** (the LLM rewrite loop) together with its equivalence checker
+  (`rtlq/equiv.py`), its prompts and the Icarus Verilog dependency. The LLM no longer edits the
+  design: the review suggests RTL changes (`file:line`, technique, why it shortens the path,
+  expected gain, latency impact, a before / after sketch of the lines to change) and the designer
+  applies the ones they accept. The suggestions, with their sketch, are printed in the text and
+  HTML reports and shown in `rtlq gui`.
+* **Rule-based suggestions without an LLM** (`rtlq/advise.py`): the critical paths are scanned for
+  structures that are cheaper to fix in the RTL (bit-serial chain written as a loop, priority
+  if / else-if chain, multiplier / MAC / divider filling the cycle, arithmetic in series, shift
+  amount computed in the same cycle, deep control logic, input-port path). Each suggestion gives the
+  RTL lines, its share of the path delay, the latency impact and a pattern of the change; they are
+  in the text / HTML / JSON reports (`suggestions`) and in the GUI.
+* **Answers from any LLM:** `rtlq analyze --llm-answer answer.json` (or *Paste an answer* in the GUI)
+  reads the JSON answer to `rtlq context --with-prompt` and runs the same checks, without API access.
 * **`analyze --llm` keeps your exceptions and calibration**: the what-if run reuses the netlists
   (no new Yosys run) and adds the LLM proposals on top of the user exceptions.
 * **LLM verdicts are proposals, not facts:** rejected when below the confidence threshold, when they
@@ -64,8 +83,7 @@ LLM layer: claims are checked, rewrites must be proven.
 Documentation.
 
 * **[docs/flow.md](docs/flow.md):** how rtlq works, step by step (front-end, timing graph, STA,
-  estimate, outputs, LLM review, rewrite loop, equivalence check), with seven black-and-white flow
-  diagrams (`docs/img/`, regenerated by `docs/make_diagrams.py`). The README pipeline is now the
+  estimate, outputs, LLM review and suggestions), with five black-and-white flow diagrams (`docs/img/`, regenerated by `docs/make_diagrams.py`). The README pipeline is now the
   overview diagram.
 
 ## 0.1.0

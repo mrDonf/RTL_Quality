@@ -53,12 +53,16 @@ The tool combines two parts:
 | Part | Role |
 |---|---|
 | **Deterministic engine** (software and scripts) | A Yosys front-end that only parses and elaborates the RTL, with **no** mapping onto a cell library. A bit-accurate timing graph. Operator delay models built from the **ASIC standard-cell delays** of a technology you supply. A complete STA. The engine computes every number. |
-| **LLM reasoning layer** (Claude) | Reads the RTL and the critical paths and adds what structural analysis cannot know: functional false and multicycle paths, places where the model is likely to be wrong, optimisation ideas, and RTL quality issues. The LLM's claims are **checked, quantified and kept advisory**: vague ones are rejected, the others are measured by a what-if STA run, and none of them changes the estimate until a human accepts it. Rewrites proposed by the LLM are accepted only after an **equivalence proof** ("the LLM proposes, the tool checks"). |
+| **LLM reasoning layer** (Claude) | Reads the RTL and the critical paths and adds what structural analysis cannot know: functional false and multicycle paths, places where the model is likely to be wrong, optimisation ideas, and RTL quality issues. The LLM's claims are **checked, quantified and kept advisory**: vague ones are rejected, the others are measured by a what-if STA run, and none of them changes the estimate until a human accepts it. It also **suggests RTL changes** (where, which technique, the expected effect, a before / after sketch of the lines to change) but never edits the design: the designer decides ("the LLM proposes, the tool checks"). |
 
 > **ASIC models only.** The engine and the LLM prompts reason exclusively with standard cells (INV,
 > NAND/NOR, AOI/OAI, XOR, MUX, full adder, DFF) and with arithmetic architectures built from them
 > (parallel-prefix adders, Booth/Wallace multipliers). LUTs, carry chains, DSP blocks and other FPGA
 > structures are never used as a reference for timing, for reasoning or for logic synthesis.
+
+<p align="center"><img src="docs/img/app-reg2reg.png" alt="rtlq desktop app: register-to-register graph of an APB I2C controller, coloured by slack, with the endpoints ranked by slack" width="860"></p>
+<p align="center"><sub>The desktop app (<code>rtlq gui</code>, section 6.9) on an APB I2C controller: registers and
+ports are nodes, an edge is a combinational path coloured by its slack.</sub></p>
 
 ## 2. Features
 
@@ -79,9 +83,12 @@ The tool combines two parts:
   results and reports the leave-one-out error.
 * **Reports:** text, JSON (for scripts and pipelines), and HTML with the source coloured by slack.
 * **Batch ranking:** `rtlq batch` analyses many RTL candidates in parallel and ranks them (timing pass@k).
-* **LLM:** a review whose exception claims are checked and kept advisory (`analyze --llm`), an RTL
-  optimisation loop that accepts a rewrite only with a formal (SAT) equivalence proof (`optimize`),
-  and prompt/context export for any LLM or agent (`context`).
+* **LLM:** a review whose exception claims are checked and kept advisory, with suggested RTL changes
+  to shorten the critical path (`analyze --llm`); prompt/context export for any LLM or agent
+  (`context --with-prompt`) whose answer is read back with `--llm-answer`.
+* **Desktop app:** `rtlq gui` (or the standalone `rtlq.exe` built by `packaging/build_app.py`) opens a
+  native window with the register-to-register graph, the operator graph of each path, the path
+  tables, the slack-coloured source and the suggestions.
 * **Resources:** uses **at most 4 CPUs** by default (affinity mask, inherited by Yosys and the workers).
 * **Easy to install:** only Python is needed. Yosys and the SystemVerilog front-end ship as a
   WebAssembly wheel that behaves the same on Linux, macOS and Windows.
@@ -97,7 +104,7 @@ netlists: **WORD** (word-level operators) and **SOG** (bit-level gates). Each on
 bit-accurate timing graph with ASIC delay models and goes through a full STA; a calibrated ensemble
 combines the two into the minimum period, Fmax and slack of every clock. The optional LLM layer
 works on top of that result. [docs/flow.md](docs/flow.md) describes every step with its own
-diagram (front-end, STA, estimate, LLM review, rewrite loop, equivalence check).
+diagram (front-end, STA, estimate, LLM review).
 
 ### 3.2 Step 1: Front-end (Yosys, no cell library)
 
@@ -177,15 +184,12 @@ parameters. The built-in technology files ship with a calibration (fitted on the
 
 | Command | Flow |
 |---|---|
-| `rtlq analyze --llm` | The engine builds a context: a summary, the top-K paths as operator tables with `file:line`, and the line-numbered RTL with **comments removed** (a comment is not evidence, and a generated candidate could otherwise argue its own case); the system prompt marks the source as untrusted data. Claude answers against a JSON schema (structured output) with a verdict per path (real / false / multicycle), model caveats, optimisation proposals and quality issues. A false / multicycle verdict is only a **proposal**: it is rejected when its confidence is below 0.8, when it uses a wildcard, or when its signals are not that path's own start and end. The remaining ones are **quantified** by a what-if STA run on the same netlists, with the same calibration and on top of your own exceptions, and flagged when they cut the minimum period by more than 25%. They never change the estimate, the slack check (`--fail-on-violation`) or a ranking: the STA can measure what a false path would remove, not prove that it is false, so a human reviews them (`--llm-exceptions-out` writes them as an exceptions YAML) and passes the accepted ones with `--exceptions`. Any numeric adjustment from the caveats is capped at ±30% and also advisory. |
-| `rtlq optimize` | Claude rewrites the RTL while keeping the module and its ports. A candidate is accepted only if it (1) keeps the port list, (2) follows the latency policy (a declared latency change without `--allow-latency-change` is rejected), (3) elaborates and still has timed paths, (4) improves the best estimate by at least `--min-gain` (5%), and (5) passes an **equivalence check with Yosys**: structural induction (`equiv_induct`, with a bounded base case over every paired signal), a SAT bounded model check of the outputs from reset (with a counterexample when they differ), and temporal induction. With a latency change the original outputs are delayed by the declared number of cycles before the comparison. The check is **fail-closed**: a candidate that cannot be proven (unbounded or bounded) is rejected; `--verify sim` also accepts a random simulation (Icarus Verilog) when the formal check is inconclusive. The reason of every rejection, including the counterexample, is given back to the LLM in the next round. |
-| `rtlq context` | Exports the context as Markdown (`--with-prompt` adds the instructions and the answer schema) for use with any LLM or agent, without an API key. |
+| `rtlq analyze --llm` | The engine builds a context: a summary, the top-K paths as operator tables with `file:line`, and the line-numbered RTL with **comments removed** (a comment is not evidence, and a generated candidate could otherwise argue its own case); the system prompt marks the source as untrusted data. Claude answers against a JSON schema (structured output) with a verdict per path (real / false / multicycle), model caveats, **suggested RTL changes** (location, technique, expected gain, latency impact, before / after sketch; the tool never applies them) and quality issues. A false / multicycle verdict is only a **proposal**: it is rejected when its confidence is below 0.8, when it uses a wildcard, or when its signals are not that path's own start and end. The remaining ones are **quantified** by a what-if STA run on the same netlists, with the same calibration and on top of your own exceptions, and flagged when they cut the minimum period by more than 25%. They never change the estimate, the slack check (`--fail-on-violation`) or a ranking: the STA can measure what a false path would remove, not prove that it is false, so a human reviews them (`--llm-exceptions-out` writes them as an exceptions YAML) and passes the accepted ones with `--exceptions`. Any numeric adjustment from the caveats is capped at ±30% and also advisory. |
+| `rtlq context` | Exports the context as Markdown (`--with-prompt` adds the instructions and the answer schema) for use with any LLM or agent, without an API key; `rtlq analyze --llm-answer answer.json` reads the answer back through the same checks. |
 
 All prompts live in [`rtlq/prompts/`](rtlq/prompts/) (system prompts, user prompts, JSON schemas)
 and can be replaced through `RTLQ_PROMPTS_DIR`. See [`rtlq/prompts/README.md`](rtlq/prompts/README.md).
-Diagrams of the [review](docs/flow.md#7-llm-review-analyze---llm), the
-[rewrite loop](docs/flow.md#8-llm-rewrite-loop-optimize) and the
-[equivalence check](docs/flow.md#9-equivalence-checking-of-rewrites) are in the flow guide.
+A diagram of the [review](docs/flow.md#7-llm-review-analyze---llm) is in the flow guide.
 
 ## 4. Installation
 
@@ -231,9 +235,10 @@ pip install -e ".[llm]"         # drop [llm] if you do not need the LLM layer; a
 
 | Component | Needed for | How to get it |
 |---|---|---|
-| `anthropic` SDK | `analyze --llm`, `optimize` | `pip install -e ".[llm]"` (the install scripts already do this) |
-| Claude API key | `analyze --llm`, `optimize` | `export ANTHROPIC_API_KEY=...` |
-| Icarus Verilog | extra random-simulation coverage in `optimize`, and the `--verify sim` fallback (the formal check needs nothing) | `sudo apt install iverilog` / `brew install icarus-verilog` |
+| `anthropic` SDK | `analyze --llm`, *Ask Claude* in the GUI | `pip install -e ".[llm]"` (the install scripts already do this) |
+| Claude API key | `analyze --llm`, *Ask Claude* in the GUI | `export ANTHROPIC_API_KEY=...` |
+| `pywebview` | the desktop window of `rtlq gui` | `pip install -e ".[gui]"` (install.ps1 does this; `GUI=1 ./install.sh`) |
+| `pyinstaller` | building the standalone app | `pip install -e ".[build]"` |
 | Native Yosys | faster than the WASM build on very large designs | `export RTLQ_YOSYS=/usr/local/bin/yosys` (needs the slang plugin for `.sv`) |
 
 ### Environment variables
@@ -266,9 +271,11 @@ rtlq analyze -f examples/sv_mac/mac.f --top mac_top --tech sky130hd \
 # 4. Rank many RTL candidates (for example k versions generated by an LLM)
 rtlq batch examples/bench --jobs 4 --csv ranking.csv
 
-# 5. LLM layer (needs ANTHROPIC_API_KEY)
-rtlq analyze examples/bench/alu32.v --llm
-rtlq optimize examples/bench/ripple_add32.v --top ripple_add32 --iterations 2
+# 5. LLM review + suggested RTL changes (needs ANTHROPIC_API_KEY)
+rtlq analyze examples/bench/ripple_add32.v --llm
+
+# 6. Desktop app: Reg2Reg graph, operator graph, paths, source, suggestions
+rtlq gui examples/bench/alu32.v
 ```
 
 ## 6. Usage
@@ -280,10 +287,10 @@ rtlq optimize examples/bench/ripple_add32.v --top ripple_add32 --iterations 2
 | `rtlq analyze` | Estimate the critical path of one design (main command) |
 | `rtlq batch` | Analyse and rank many designs in parallel (one file per design) |
 | `rtlq context` | Export Markdown context / prompt for an LLM |
-| `rtlq optimize` | LLM loop that rewrites the RTL, re-estimates it and checks equivalence |
 | `rtlq techgen` | Build a technology file (cell delays) from a Liberty `.lib` |
 | `rtlq calibrate` | Calibrate the model against your synthesis results |
 | `rtlq techs` | List the built-in technologies |
+| `rtlq gui` | Desktop application (native window; `--web` for the browser): register-to-register graph, operator graph, paths, annotated source, suggestions |
 
 `rtlq <command> -h` shows every option.
 
@@ -491,32 +498,16 @@ export ANTHROPIC_API_KEY=sk-ant-...
 # measured by a what-if STA run and written for human review (they never change the estimate)
 rtlq analyze design.v --exceptions mine.yaml --llm --llm-exceptions-out proposed.yaml --json review.json
 
-# optimise: LLM rewrite → re-estimate → formal equivalence check (SAT), fail-closed
-rtlq optimize design.v --top my_top --iterations 3 --out opt/
-rtlq optimize design.v --top my_top --allow-latency-change    # pipelining allowed (checked too)
-rtlq optimize design.v --top my_top --verify sim              # also accept random simulation when SAT gives up
-
-# no API access: export a complete prompt to paste into any LLM or agent
+# no API access: export a complete prompt for any LLM or agent, then read its JSON answer back
 rtlq context design.v --with-prompt -o prompt.md
+rtlq analyze design.v --llm-answer answer.json --html review.html
 ```
 
-`optimize` writes each candidate to `opt/iterN/` and a summary to `optimize_summary.json` (period
-per round, the equivalence result and its method, the rejection reason, the LLM's explanation).
-
-| Option | Default | Meaning |
-|---|---|---|
-| `--verify formal\|sim\|none` | `formal` | Evidence needed to accept a rewrite: a proof (unbounded, or bounded to `--equiv-depth` cycles from reset); `sim` also accepts a passing random simulation when the formal check is inconclusive; `none` accepts without a check |
-| `--min-gain PCT` | 5 | Minimum estimated improvement over the best version so far |
-| `--equiv-depth N` | 12 | Depth of the bounded proof (cycles after reset) |
-| `--equiv-timeout S` | 120 | Time budget of the formal check per candidate |
-| `--exceptions`, `--false-path`, ... | | Your timing exceptions, applied to every candidate |
-
-Equivalence results: `proven` (holds for every input sequence), `bounded` (no difference for any
-input sequence of N cycles after reset; random simulation adds coverage beyond N when Icarus Verilog
-is installed), `simulation` (formal check inconclusive, simulation passed: accepted only with
-`--verify sim`), `mismatch` (with the counterexample), `unverified`. Two different arithmetic
-architectures (for example two multiplier structures) are hard for SAT and usually end as
-`simulation`; rewrites that keep the register names are proven quickly by induction.
+The review's **suggested RTL changes** are printed in the text and HTML reports and stored in the
+JSON (`llm.review.optimizations`): the `file:line`, the technique, why it shortens the path, the
+expected improvement, whether the latency changes, and a before / after sketch of the lines to
+change. rtlq never edits the design; apply the suggestions you accept and run the analysis again to
+measure them (or compare the two versions with `rtlq batch`).
 
 ### 6.8 Using rtlq in an LLM RTL-generation pipeline
 
@@ -537,6 +528,68 @@ from rtlq.tech import Tech
 rep = analyze_design(["design.v"], Tech.load("nangate45"), top="my_top")
 print(rep.estimate["nominal_min_period_ps"], rep.estimate["critical_endpoint"])
 ```
+
+### 6.9 Desktop application
+
+rtlq has a graphical interface that runs as a **desktop application**: a native window (WebView2 on
+Windows, WebKit on macOS, GTK-WebKit2 or Qt on Linux), no web server, no network port. The page is
+loaded from memory and talks to the engine directly through the window's JavaScript bridge; files
+are picked and reports saved with the system dialogs.
+
+| Operators of the critical path (dark theme) | Suggested RTL changes |
+|---|---|
+| <img src="docs/img/app-operators-dark.png" alt="operator graph of the critical path: launching registers, operators with delay and slack, capturing register; the critical path in red" width="420"> | <img src="docs/img/app-suggestions.png" alt="suggestions tab: rule-based suggestions with RTL lines, share of the path delay and latency impact; Claude review actions" width="420"> |
+| **Source coloured by slack** | **New analysis** |
+| <img src="docs/img/app-source.png" alt="RTL source with each line coloured by the worst slack of its operators" width="420"> | <img src="docs/img/app-new-analysis.png" alt="new analysis form: design files, top module, technology, clock period" width="420"> |
+
+**Standalone app (no Python needed).** Build it once, then copy the folder or the zip to any
+Windows 10/11 machine (the WebView2 runtime ships with Windows):
+
+```bash
+pip install -e ".[gui,build]"
+python packaging/build_app.py --test     # -> dist/rtlq/rtlq.exe and dist/rtlq-<version>-windows-amd64.zip
+```
+
+`dist/rtlq/` (about 150 MB) contains Python, the engine, Yosys + yosys-slang (WebAssembly) and the
+GUI; `rtlq.exe` runs Yosys as its own child process, so nothing else is installed. Start it by
+double-clicking, or with a design: `rtlq.exe -f rtl.f --top core --clock 2000`. `--test` opens the
+built app on `examples/bench/alu32.v`, checks the views and closes it. The same script builds a
+macOS or Linux app on those systems.
+
+**From the Python install:**
+
+```bash
+pip install -e ".[gui]"                         # pywebview (the installers do this on Windows)
+rtlq gui                                        # the window opens on an empty form
+rtlq gui examples/bench/alu32.v                 # fills the form and starts the analysis at once
+rtlq gui -f rtl.f --top core --clock 2000 --tech sky130hd     # same options as `rtlq analyze`
+rtlq-gui examples/bench/alu32.v                 # same, without a console window (Windows launcher)
+rtlq gui --web                                  # no desktop window: serve the same page to your browser
+```
+
+`--web` starts a small local web server instead (standard library only, bound to `127.0.0.1`, every
+request needs the random token printed in the address, the `Host` header is checked); use it on a
+machine without a desktop session. `--no-run` fills the form without starting the analysis.
+Preferences (theme, language, last form) are kept in `%APPDATA%\rtlq\gui.json`
+(`~/.config/rtlq/gui.json`).
+
+| View | What it shows |
+|---|---|
+| **Reg2Reg** | Registers, memories and ports are nodes; an edge is a combinational path between two of them, labelled with its slack and coloured by it. It starts with the most critical endpoints and their slowest sources. Click a node or edge to inspect it, double-click an edge for the operators between the two registers, use *More sources* / *Show what it feeds* to expand a node. |
+| **Operators** | The operator graph of one endpoint (or of one start → end pair): launching registers on the left, the operators (`+`, `×`, `mux`, `==`, `<<`, ...) in the middle, the capturing register on the right. Each operator shows its width, its own delay, its slack and its RTL lines; the critical path is red, dashed links are structural (inverters and AND/OR chains that the model merges into one tree). |
+| **Paths** | The step table of the current view and of the top critical paths (delay, arrival, operator, RTL line, signal). A row opens the RTL line. |
+| **Source** | The RTL coloured by the worst slack of the operators on each line, with the selected operator's lines highlighted. |
+| **Suggestions** | How to change the RTL to shorten the critical paths; rtlq never edits the design. Rule-based suggestions come from the paths themselves (no LLM): a bit-serial chain written as a loop, a priority if / else-if chain, a multiplier, MAC or divider that fills the cycle, arithmetic in series, a shift amount computed in the same cycle, deep control logic, an input-port path; each with its RTL lines, its share of the path delay, whether the fix changes latency and a pattern of the change. *Ask Claude* adds a design-specific review (after a confirmation, since the RTL is sent to the Claude API); *Copy the prompt* / *Paste an answer* do the same with any other LLM. Selecting an operator lists the suggestions that concern its lines. |
+
+Other features: a file browser and a `.f` file-list reader, the technology / clock / top / defines /
+exceptions form, keyboard shortcuts (`F` fit, `C` critical path, `Esc` clear, `1`-`5` tabs), a
+**what-if** button that re-times the design with a false path without a new
+Yosys run (about a second on a 10 k-cell design; *Undo* returns to the previous result), HTML / JSON export, light and dark
+themes, English and Vietnamese. Slack and delay values in all views use the same ensemble scaling
+as the headline estimate, so the worst edge into an endpoint carries that endpoint's slack. The
+graphs are drawn from the word-level operator model (the SOG model is only used for the estimate).
+Large designs stay interactive: on the 107 k-node DMA-350 every view is computed in under a second,
+and the operator graph keeps the most critical operators (`Max operators`, default 220).
 
 ## 7. Measured accuracy
 
@@ -609,7 +662,7 @@ reduced the error on DMA-350 / I2C / DDR4 from **+16% / +31% / +31%** to **+9% /
 ### 7.6 Installation testing
 
 A clean install with `install.sh` on Ubuntu 24.04 / Python 3.12 takes about 25 seconds. All tests
-pass there (the simulation-based equivalence test is skipped when `iverilog` is missing) and the results match
+pass there and the results match
 Windows. The repository CI runs the tests on Ubuntu (Python 3.9 and 3.12) and on Windows (Python 3.12).
 
 ## 8. Limitations
@@ -629,10 +682,8 @@ Windows. The repository CI runs the tests on Ubuntu (Python 3.9 and 3.12) and on
   is an input); `.*` connections to unknown modules cannot be inferred and need a stub.
 * The bundled calibration was fitted on the public benchmark set against an open-source reference
   flow. With a commercial flow or library, run `rtlq calibrate` on about 20 of your own designs.
-* The equivalence check in `optimize` proves equivalence from reset (or the all-zero state when the
-  design has no reset input); designs with several clocks are only simulated, and rewrites that swap
-  arithmetic architectures can exceed the SAT time budget (they are then rejected unless
-  `--verify sim`).
+* Suggested RTL changes come from the LLM and are not checked for functional equivalence: rtlq does
+  not apply them. Verify a change with your usual simulation or equivalence flow before keeping it.
 * LLM-proposed false / multicycle paths cannot be proven by the tool (functional false paths need
   sequential reasoning about the whole design); they stay advisory. They apply to the pair of
   signals of the reported path, not to that single path through the logic.
@@ -653,9 +704,10 @@ RTL_Quality/
 │   ├── tech.py              # technology description and defaults
 │   ├── liberty.py           # Liberty reader, NLDM tables, techgen
 │   ├── report.py            # text / HTML reports
-│   ├── llm.py               # review / optimize / context with Claude
-│   ├── equiv.py             # equivalence checking of rewrites (Yosys SAT / induction, simulation)
+│   ├── advise.py            # rule-based RTL change suggestions from the critical paths (no LLM)
+│   ├── llm.py               # review, suggested RTL changes, context export (Claude or any LLM)
 │   ├── cpu.py               # CPU budget (affinity + thread limits)
+│   ├── gui/                 # `rtlq gui`: desktop window, graph data, API, single-page front end (+ --web server)
 │   ├── prompts/             # AI prompts: system/user prompts, JSON schemas
 │   └── tech/                # nangate45.yaml, sky130hd.yaml, unit.yaml
 ├── docs/
@@ -665,7 +717,8 @@ RTL_Quality/
 ├── examples/
 │   ├── bench/               # 31 benchmark designs (generated by make_bench.py)
 │   └── sv_mac/              # multi-file SystemVerilog example + file list + exceptions
-├── tests/                   # pytest (engine, front-end, offline LLM with canned responses)
+├── tests/                   # pytest (engine, front-end, GUI back end, offline LLM with canned responses)
+├── packaging/               # build_app.py (standalone desktop app with PyInstaller), icon
 ├── install.sh / install.ps1 # one-command installers (Linux/macOS, Windows)
 └── pyproject.toml
 ```
@@ -679,9 +732,7 @@ python examples/make_bench.py      # regenerate the benchmark set
 ```
 
 The LLM-layer tests replace the Claude call with canned responses, so they run without network
-access or an API key. The `optimize` tests use the formal (Yosys) check; the simulation
-equivalence test needs `iverilog` and is skipped when it is not
-installed. Release notes: [CHANGELOG.md](CHANGELOG.md).
+access or an API key. Release notes: [CHANGELOG.md](CHANGELOG.md).
 
 ## 11. References
 
@@ -701,7 +752,7 @@ installed. Release notes: [CHANGELOG.md](CHANGELOG.md).
 7. **The Graph's Apprentice: Teaching an LLM Low-Level Knowledge for Circuit Quality Estimation**, IJCAI 2025.
    [PDF](https://www.ijcai.org/proceedings/2025/1033.pdf)
 8. X. Yao et al., **RTLRewriter: Methodologies for Large Models aided RTL Code Optimization**, ICCAD 2024:
-   LLM-driven RTL optimisation loop. [arXiv:2409.11414](https://arxiv.org/abs/2409.11414)
+   LLM-driven RTL optimisation. [arXiv:2409.11414](https://arxiv.org/abs/2409.11414)
 9. K. Thorat et al., **VeriPPA / LLM-VeriPPA: PPA-aware Verilog generation with LLMs**.
    [arXiv:2312.01022](https://arxiv.org/abs/2312.01022), [arXiv:2510.15899](https://arxiv.org/abs/2510.15899)
 10. **Rethinking LLM-Based RTL Code Optimization Via Timing Logic Metamorphosis**, 2025.

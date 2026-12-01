@@ -3,9 +3,10 @@
 #   ./install.sh            -> creates ./.venv and installs rtlq (+ Claude SDK for the LLM layer)
 #   VENV=~/rtlq-venv ./install.sh
 #   NO_LLM=1 ./install.sh   -> skip the optional anthropic package
+#   GUI=1 ./install.sh      -> also install the desktop window (pywebview; needs GTK-WebKit2 or Qt)
 #   DEV=1 ./install.sh      -> also install the test dependencies (pytest)
 # Requirements: Python >= 3.9. Nothing else: Yosys (+ yosys-slang SystemVerilog front-end) comes
-# from the `yowasp-yosys` wheel. Optional: iverilog (equivalence checks in `rtlq optimize`).
+# from the `yowasp-yosys` wheel.
 set -euo pipefail
 cd "$(dirname "$0")"
 PY="${PYTHON:-python3}"
@@ -17,6 +18,7 @@ fi
 
 EXTRAS="llm"
 [ -n "${NO_LLM:-}" ] && EXTRAS=""
+[ -n "${GUI:-}" ] && EXTRAS="${EXTRAS:+$EXTRAS,}gui"
 [ -n "${DEV:-}" ] && EXTRAS="${EXTRAS:+$EXTRAS,}dev"
 EXTRA="."
 [ -n "$EXTRAS" ] && EXTRA=".[$EXTRAS]"

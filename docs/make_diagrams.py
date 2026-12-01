@@ -179,7 +179,7 @@ def overview():
     ow, oy = 170, g.y2 + 40
     o1 = f.box(X, oy, ow, ["Reports", "text, JSON, HTML", "(slack per line)"], "data")
     o2 = f.box(X + (W - ow) / 2, oy, ow, ["Quality gate", "--fail-on-violation", "(exit code)"], "data")
-    o3 = f.box(X + W - ow, oy, ow, ["6  LLM layer", "review, optimize,", "context"], "adv")
+    o3 = f.box(X + W - ow, oy, ow, ["6  LLM layer", "review, suggested", "RTL changes"], "adv")
     ym = g.y2 + 20
     f.arrow(g.bot(), o2.top())
     f.arrow((g.cx, ym), (o1.cx, ym), o1.top())
@@ -327,7 +327,7 @@ def review():
                                 "line-numbered RTL: comments removed, marked untrusted"])
     c = f.box(X, b.y2 + 30, W, ["2  Claude, structured output (JSON schema)",
                                 "per path: real / false_path / multicycle + confidence",
-                                "model caveats, optimisations, RTL quality issues"])
+                                "model caveats, suggested RTL changes, quality issues"])
     d = f.box(X + 10, c.y2 + 30, W - 20, ["3  Check each false / multicycle verdict",
                                           "confidence ≥ 0.8, no wildcard, signals = the path's",
                                           "own start and end, multicycle cycles in 2..16"], "dec")
@@ -355,87 +355,9 @@ def review():
     return f
 
 
-def optimize():
-    f = Fig("optimize", 820, "rtlq optimize: rewrite loop")
-    X, W, SX, SW = 40, 520, 620, 180
-    a = f.box(X, 20, W, ["Original RTL", "baseline estimate; best version = original"], "data")
-    b = f.box(X, a.y2 + 30, W, ["1  Claude rewrites the best version",
-                                "context of the best version + latency policy",
-                                "+ the reasons of rejected attempts (feedback)"])
-    f.arrow(a.bot(), b.top())
-    c = f.box(X, b.y2 + 30, W, ["Candidate in out/iterN/", "files, latency_change_cycles, explanation"], "data")
-    f.arrow(b.bot(), c.top())
-    checks = ["source files returned?", "latency policy respected? (--allow-latency-change)",
-              "elaborates and still has timed paths?", "same ports: names, directions, widths?",
-              "estimate better by ≥ --min-gain (5 %)?", "equivalent at the --verify level?"]
-    ks, y = [], c.y2 + 30
-    for k, txt in enumerate(checks):
-        kb = f.box(X + 20, y, W - 40, [f"{k + 2}  {txt}"], "dec", bold_first=False)
-        ks.append(kb)
-        y = kb.y2 + 24
-    f.arrow(c.bot(), ks[0].top())
-    for u, v in zip(ks, ks[1:]):
-        f.arrow(u.bot(), v.top())
-    rj = f.box(SX, ks[0].y, SW, ["Rejected", "", "the reason is kept", "in the summary and", "given to Claude in",
-                                  "the next round"], h=ks[-1].y2 - ks[0].y)
-    for kb in ks:
-        f.arrow(kb.right(), (SX, kb.cy))
-        f.label((kb.x2 + SX) / 2, kb.cy - 5, "no", "middle")
-    f.arrow(rj.top(), (rj.cx, b.cy), b.right(), label="feedback", at=(rj.cx + 6, (b.cy + rj.y) / 2))
-    acc = f.box(X, ks[-1].y2 + 34, W, ["Accepted: new best version", "its estimate and equivalence result are kept"],
-                "key")
-    f.arrow(ks[-1].bot(), acc.top(), label="yes", at=(acc.cx + 8, ks[-1].y2 + 22))
-    f.arrow(acc.left(), (20, acc.cy), (20, b.cy), b.left(), dashed=True)
-    f.vlabel(20, (b.cy + acc.cy) / 2, "next round")
-    s = f.box(X, acc.y2 + 40, W, ["After the last round: optimize_summary.json",
-                                  "best version, gain, equivalence result; a note when",
-                                  "the gain is inside the estimator's error band"], "data")
-    f.arrow(acc.bot(), s.top(), label="after --iterations rounds", at=(acc.cx + 8, acc.y2 + 24))
-    return f
-
-
-def equivalence():
-    f = Fig("equivalence", 820, "rtlq optimize: equivalence check")
-    X, W, SX, SW = 40, 470, 590, 200
-    a = f.box(X, 20, W, ["Original (gold) + rewrite (gate)", "declared latency L, time budget --equiv-timeout",
-                         "several clocks → A–C skipped (inconclusive)"], "data")
-    s1 = f.box(X, a.y2 + 30, W, ["A  Structural induction      (only if L = 0)",
-                                 "equiv_make pairs equally named signals,",
-                                 "equiv_induct + SAT base case from reset"], align="start")
-    s2 = f.box(X, s1.y2 + 40, W, ["B  Bounded model check of the outputs",
-                                  "miter from reset, N cycles (--equiv-depth 12);",
-                                  "L > 0: original outputs delayed by L cycles"], align="start")
-    s3 = f.box(X, s2.y2 + 40, W, ["C  Temporal induction        (only if L = 0)",
-                                  "sat -tempinduct on the output miter"], align="start")
-    s4 = f.box(X, s3.y2 + 40, W, ["D  Random simulation (Icarus Verilog)",
-                                  "4 seeds × 2000 cycles, corner values, reset;",
-                                  "after a bounded proof, or when A–C are inconclusive"], align="start")
-    f.arrow(a.bot(), s1.top())
-    f.arrow(s1.bot(), s2.top(), label="not proven", at=(s1.cx + 8, s1.y2 + 24))
-    f.arrow(s2.bot(), s3.top(), label="no difference in N cycles", at=(s2.cx + 8, s2.y2 + 24))
-    f.arrow(s3.bot(), s4.top(), label="not proven → bounded", at=(s3.cx + 8, s3.y2 + 24))
-    for s, txt, lab in ((s1, ["PROVEN"], "proven"), (s2, ["MISMATCH", "+ counterexample"], "differs"),
-                        (s3, ["PROVEN"], "proven"), (s4, ["MISMATCH"], "differs")):
-        t = f.box(SX, s.cy - hgt(len(txt)) / 2, SW, txt, "term")
-        f.arrow(s.right(), t.left(), label=lab, at=((s.x2 + SX) / 2, s.cy - 6), anchor="middle")
-    e = f.box(X, s4.y2 + 30, W, ["Result",
-                                 "proven      formal proof, every input sequence",
-                                 "bounded     no difference within N cycles",
-                                 "simulation  formal inconclusive, simulation passed",
-                                 "mismatch    with the counterexample",
-                                 "unverified  nothing could be checked"], "key", align="start")
-    f.arrow(s4.bot(), e.top())
-    g = f.box(X, e.y2 + 30, W, ["Accepted by optimize --verify",
-                                "formal (default)  proven, bounded",
-                                "sim               + simulation",
-                                "none              anything (no check)"], "data", align="start")
-    f.arrow(e.bot(), g.top())
-    return f
-
-
 if __name__ == "__main__":
     out = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).parent / "img")
     out.mkdir(parents=True, exist_ok=True)
-    for fn in (overview, frontend, sta, estimate, review, optimize, equivalence):
+    for fn in (overview, frontend, sta, estimate, review):
         fn().save(out)
         print("wrote", fn.__name__)

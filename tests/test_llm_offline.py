@@ -1,9 +1,8 @@
-"""Offline tests of the LLM layer: the Claude call is replaced by canned structured outputs,
-so the whole pipeline (context -> verdicts -> checked proposals -> what-if STA; rewrite ->
-re-estimate -> equivalence check -> accept / reject with feedback) is exercised without network
-access or an API key."""
+"""Offline tests of the LLM layer: the Claude call is replaced by canned structured outputs, so
+the whole pipeline (context -> verdicts -> checked proposals -> what-if STA; suggested RTL changes)
+is exercised without network access or an API key."""
 
-import shutil
+import json
 from pathlib import Path
 
 import pytest
@@ -109,129 +108,56 @@ def test_review_context_drops_comments():
     assert "false path, mark it" not in llm.build_review_prompt(rep)
 
 
-# --------------------------------------------------------------------- optimize
-GOLD_ADD = (BENCH / "ripple_add32.v").read_text()
-FAST_ADD = """module ripple_add32(input clk, input [31:0] a, b, output reg [32:0] s);
-  reg [31:0] ra, rb;
-  always @(posedge clk) begin ra <= a; rb <= b; s <= ra + rb; end
-endmodule
-"""
-PIPE_ADD = """module ripple_add32(input clk, input [31:0] a, b, output reg [32:0] s);
-  reg [31:0] ra, rb; reg [16:0] lo; reg [15:0] ha, hb;
-  always @(posedge clk) begin
-    ra <= a; rb <= b;
-    lo <= ra[15:0] + rb[15:0]; ha <= ra[31:16]; hb <= rb[31:16];
-    s <= {{1'b0, ha} + hb + lo[16], lo[15:0]};
-  end
-endmodule
-"""
+# ------------------------------------------------------------ external answers
+def test_review_accepts_an_external_answer(monkeypatch):
+    """`rtlq context --with-prompt` -> any LLM -> its JSON answer: same checks, no API call."""
+    rep = analyze_design([str(BENCH / "alu32.v")], Tech.load("nangate45"), "alu32", modes=("word",))
+    p1 = rep.results["word"].paths[0]
+
+    def no_api(*a, **k):
+        raise AssertionError("no API call with an external answer")
+
+    monkeypatch.setattr(llm, "_call", no_api)
+    data = _review_data([_fp(p1), _fp(p1, "*", "*")])
+    data["optimizations"] = [{"path_id": 1, "location": "alu32.v:15", "technique": "precompute",
+                              "description": "x", "expected_improvement_pct": 20, "changes_latency": False,
+                              "rtl_sketch": "- a\n+ b"}]
+    text = "Here is my review:\n```json\n" + json.dumps(data) + "\n```\n"
+    out = llm.review(rep, answer=text)
+    assert out["model"] == "external answer" and not out.get("error")
+    assert [p["status"] for p in out["exception_proposals"]] == ["proposed", "rejected"]
+    assert out["review"]["optimizations"][0]["rtl_sketch"] == "- a\n+ b"
+    assert "after_exceptions" in out
+    from rtlq.report import format_llm
+
+    txt = "\n".join(format_llm(out))
+    assert "does not rewrite" in txt and "| + b" in txt
 
 
-def _optimize(monkeypatch, tmp_path, candidates, **kw):
-    prompts = []
-    seq = iter(candidates)
-
-    def fake(system, user, schema, model, effort):
-        prompts.append(user)
-        return next(seq), {"input_tokens": 0, "output_tokens": 0}
-
-    monkeypatch.setattr(llm, "_call", fake)
-    orig = tmp_path / "ripple_add32.v"
-    orig.write_text(GOLD_ADD)
-    s = llm.optimize([str(orig)], "ripple_add32", Tech.load("nangate45"), tmp_path / "opt",
-                     iterations=len(candidates), log=lambda *_: None, **kw)
-    return s, prompts
-
-
-def _cand(body, lat=0):
-    return {"explanation": "test", "latency_change_cycles": lat, "files": [{"name": "ripple_add32.v", "content": body}]}
-
-
-def test_optimize_accepts_a_proven_rewrite(monkeypatch, tmp_path):
-    s, _ = _optimize(monkeypatch, tmp_path, [_cand(FAST_ADD)])
-    h = s["history"][1]
-    assert h["accepted"] and h["equivalence"]["status"] == "proven"
-    assert s["best_ps"] < s["baseline_ps"] and s["best_iteration"] == 1 and s["best_equivalence"] == "proven"
-
-
-def test_optimize_rejects_wrong_rewrites_and_feeds_back(monkeypatch, tmp_path):
-    deadbeef = FAST_ADD.replace("s <= ra + rb;", "s <= (ra == 32'hDEADBEEF) ? 33'd0 : ra + rb;")
-    zero = FAST_ADD.replace("s <= ra + rb;", "s <= 33'd0;")
-    ports = FAST_ADD.replace("output reg [32:0] s", "output reg [31:0] s")
-    s, prompts = _optimize(monkeypatch, tmp_path, [_cand(deadbeef), _cand(zero, lat=1), _cand(zero), _cand(ports)])
-    h = s["history"]
-    assert not any(x["accepted"] for x in h[1:]) and s["best_iteration"] == 0
-    assert "deadbeef" in h[1]["rejected_because"].lower()                 # SAT counterexample
-    assert "latency policy" in h[2]["rejected_because"]
-    assert "no timed path" in h[3]["rejected_because"] or "equivalence" in h[3]["rejected_because"]
-    assert "port list" in h[4]["rejected_because"]
-    assert "REJECTED" in prompts[1] and "deadbeef" in prompts[1].lower()  # feedback reaches the LLM
-
-
-def test_optimize_latency_change_is_checked(monkeypatch, tmp_path):
-    s, _ = _optimize(monkeypatch, tmp_path, [_cand(PIPE_ADD, lat=2), _cand(PIPE_ADD, lat=1)],
-                     allow_latency_change=True, min_gain_pct=0.0)
-    h = s["history"]
-    assert not h[1]["accepted"] and "NOT equivalent" in h[1]["rejected_because"]
-    assert h[2]["accepted"] and h[2]["equivalence"]["status"] == "bounded"
-
-
-def test_optimize_fails_closed_without_evidence(monkeypatch, tmp_path):
-    import rtlq.equiv as eq
-
-    monkeypatch.setattr(eq.shutil, "which", lambda name: None)             # no iverilog
-    monkeypatch.setattr(eq, "formal_check", lambda *a, **k: {"status": "inconclusive", "reason": "time-out"})
-    s, _ = _optimize(monkeypatch, tmp_path, [_cand(FAST_ADD)], verify="sim")
-    h = s["history"][1]
-    assert not h["accepted"] and "could not be verified" in h["rejected_because"]
-
-
-def test_optimize_rejects_gains_below_threshold(monkeypatch, tmp_path):
-    s, _ = _optimize(monkeypatch, tmp_path, [_cand(FAST_ADD)], min_gain_pct=95.0)
-    assert not s["history"][1]["accepted"] and "minimum gain" in s["history"][1]["rejected_because"]
-
-
-@pytest.mark.skipif(shutil.which("iverilog") is None, reason="iverilog not installed")
-def test_simulation_check(tmp_path):
-    from rtlq.equiv import sim_check
-
-    ports = [("clk", "input", 1, True), ("a", "input", 32, False), ("b", "input", 32, False),
-             ("s", "output", 33, False)]
-    gold, good = tmp_path / "gold.v", tmp_path / "good.v"
-    gold.write_text(GOLD_ADD)
-    good.write_text(FAST_ADD)
-    assert sim_check([str(gold)], [str(good)], "ripple_add32", ports, cycles=300)["status"] == "pass"
-    bad = tmp_path / "bad.v"
-    bad.write_text(FAST_ADD.replace("s <= ra + rb;", "s <= ra + rb + (ra[3:0] == 4'd9);"))
-    r = sim_check([str(gold)], [str(bad)], "ripple_add32", ports, cycles=300)
-    assert r["status"] == "mismatch"
-    broken = tmp_path / "broken.v"
-    broken.write_text(FAST_ADD.replace("always @(posedge clk) begin", "initial $finish;\n  always @(posedge clk) begin"))
-    assert sim_check([str(gold)], [str(broken)], "ripple_add32", ports, cycles=300)["status"] == "sim_error"
-
-
-def test_simulation_compare_ignores_only_undefined_original_digits():
-    from rtlq.equiv import _same
-
-    assert _same("3 xx1f", "3 001f") and _same("3 001f", "3 001f")
-    assert not _same("3 001f", "3 xx1f") and not _same("3 001f", "3 0010") and not _same("3 01f", "3 001f")
+def test_external_answer_is_validated():
+    with pytest.raises(ValueError):
+        llm.parse_answer("no json here")
+    with pytest.raises(ValueError):
+        llm.parse_answer({"unrelated": 1})
+    with pytest.raises(ValueError):
+        llm.parse_answer({"paths": "not a list"})
+    d = llm.parse_answer({"summary": "ok"})
+    assert d["paths"] == [] and d["optimizations"] == [] and d["summary"] == "ok"
 
 
 # ----------------------------------------------------------------------- prompts
-PROMPT_FILES = ("review_system.md", "review_user.md", "review_schema.json",
-                "optimize_system.md", "optimize_user.md", "optimize_schema.json")
+PROMPT_FILES = ("review_system.md", "review_user.md", "review_schema.json")
 
 
 def test_prompts_are_packaged_and_asic_only():
     for name in PROMPT_FILES:
         assert llm.load_prompt(name).strip(), name
-    for name in ("review_schema.json", "optimize_schema.json"):
-        assert llm.load_schema(name)["type"] == "object"
-    for name in ("review_system.md", "optimize_system.md"):
-        assert "ASIC" in llm.load_prompt(name)
-    assert "$target_ps" in llm.load_prompt("optimize_user.md")
-    assert "$feedback" in llm.load_prompt("optimize_user.md")
+    assert llm.load_schema("review_schema.json")["type"] == "object"
+    assert "rtl_sketch" in llm.load_schema("review_schema.json")["properties"]["optimizations"]["items"]["required"]
+    assert "ASIC" in llm.load_prompt("review_system.md")
     assert "untrusted" in llm.load_prompt("review_system.md")
+    assert "does not rewrite" in llm.load_prompt("review_system.md")
+    assert not hasattr(llm, "optimize")                        # suggestions only, no rewrite loop
 
 
 def test_prompt_override_directory(monkeypatch, tmp_path):

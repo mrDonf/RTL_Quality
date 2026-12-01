@@ -306,23 +306,71 @@ class STA:
         return out
 
     # --------------------------------------------------------- propagation
-    def propagate(self, starts: list[StartPoint], extra_disabled: set | None = None):
+    def forward_order(self, starts: list[StartPoint], extra_disabled: set | None = None) -> list:
+        """Nodes reachable from `starts`, in topological order (to restrict a propagation to the
+        fan-out cone of a few startpoints)."""
+        g = self.g
+        if getattr(self, "_pos", None) is None:
+            self._pos = [0] * g.n
+            for i, v in enumerate(self.order):
+                self._pos[v] = i
+        seen = bytearray(g.n)
+        stack = []
+        for sp in starts:
+            if not seen[sp.node]:
+                seen[sp.node] = 1
+                stack.append(sp.node)
+        nodes = list(stack)
+        dis = self.disabled
+        while stack:
+            v = stack.pop()
+            for e in self.out_e[v]:
+                if dis[e] or (extra_disabled and e in extra_disabled):
+                    continue
+                w = g.e_dst[e]
+                if not seen[w]:
+                    seen[w] = 1
+                    stack.append(w)
+                    nodes.append(w)
+        nodes.sort(key=self._pos.__getitem__)
+        return nodes
+
+    def _ref_eff(self, run: list, extra_dis: set) -> list:
+        """Effective arc delays of the full run of `run` (cached): the delays a path has in the real
+        design, with every tree balanced for all its active inputs."""
+        cache = self.__dict__.setdefault("_ref_cache", {})
+        key = (hash(tuple(id(sp) for sp in run)), len(extra_dis) if extra_dis else 0)
+        eff = cache.get(key)
+        if eff is None:
+            eff = self.propagate(run, extra_dis)[2]
+            if len(cache) >= 8:
+                cache.pop(next(iter(cache)))
+            cache[key] = eff
+        return eff
+
+    def propagate(self, starts: list[StartPoint], extra_disabled: set | None = None, only: list | None = None,
+                  eff_ref: list | None = None):
+        """Arrival times from `starts`.  `only` restricts the work to those nodes (topological order).
+        With `eff_ref` (the effective arc delays of a full run) a tree node is not re-balanced for the
+        inputs that are active here: a path keeps the delay it has in the full design, which is what a
+        restricted run (a few startpoints) must report."""
         g = self.g
         n = g.n
         arr = [NEG] * n
         pe = [-1] * n
-        eff = list(self.ed)
+        eff = list(self.ed) if eff_ref is None else list(eff_ref)
         for sp in starts:
             if sp.arrival > arr[sp.node]:
                 arr[sp.node] = sp.arrival
         dis = self.disabled
-        esrc, ed = g.e_src, self.ed
+        esrc = g.e_src
+        ed = self.ed if eff_ref is None else eff_ref
         kind, tg = g.kind, self.tg
-        for v in self.order:
+        for v in (self.order if only is None else only):
             ins = self.in_e[v]
             if not ins:
                 continue
-            if kind[v] == MAX:
+            if kind[v] == MAX or eff_ref is not None:
                 best, be = arr[v], pe[v]
                 for e in ins:
                     if dis[e] or (extra_disabled and e in extra_disabled):
@@ -440,7 +488,11 @@ class STA:
                 out.append((sts, eps, cyc, note))
         return out
 
-    def analyze(self, exc: Exceptions | None = None, annotate: bool = True) -> dict:
+    def analyze(self, exc: Exceptions | None = None, annotate: bool = True, start_filter=None,
+                end_filter=None) -> dict:
+        """Full analysis, or - with `start_filter` / `end_filter` (collections of indices into
+        g.starts / g.ends) - only the paths from those startpoints to those endpoints, with the same
+        exception, multicycle and clock-domain semantics (used by interactive viewers)."""
         g = self.g
         exc = exc or Exceptions()
         self.domains = sorted({sp.domain for sp in g.starts if sp.domain} |
@@ -457,18 +509,32 @@ class STA:
                 if any(_match(p, *names) for p in exc.disable_cells):
                     extra_dis.add(e)
 
+        sf = {id(g.starts[i]) for i in start_filter} if start_filter is not None else None
+        ef = set(end_filter) if end_filter is not None else None
         results: dict[int, EndpointResult] = {}
         cdc: dict = {}
         e_slack = [POS] * g.m if annotate else None
         e_arr = [NEG] * g.m if annotate else None
+        e_eff = [0.0] * g.m if annotate else None
         # every scenario (exception class x launching clock) is one forward propagation; its
         # backward pass only sees the endpoints of that scenario, so the line annotation never
         # mixes a false / multicycle / cross-domain path with the required time of another one
         for starts, filt, cyc, note in self._scenarios(exc):
+            if ef is not None:
+                filt = ef if filt is None else (filt & ef)
+                if not filt:
+                    continue
             for run in self._split_runs(starts):
                 if not run:
                     continue
-                arr, pe, eff = self.propagate(run, extra_dis)
+                if sf is not None:
+                    sub = [sp for sp in run if id(sp) in sf]
+                    if not sub:
+                        continue
+                    arr, pe, eff = self.propagate(sub, extra_dis, self.forward_order(sub, extra_dis),
+                                                  self._ref_eff(run, extra_dis))
+                else:
+                    arr, pe, eff = self.propagate(run, extra_dis)
                 tmp: dict = {}
                 self._collect(arr, pe, eff, tmp, cdc, filt, cyc, note)
                 for i, r in tmp.items():
@@ -477,13 +543,13 @@ class STA:
                         results[i] = r
                 if annotate and tmp:
                     req = self._required(tmp, eff, extra_dis)
-                    self._annotate(arr, req, eff, e_slack, e_arr, extra_dis)
+                    self._annotate(arr, req, eff, e_slack, e_arr, extra_dis, e_eff)
         cdc_only = sorted({i for (i, _) in cdc if i not in results})
         return {
             "endpoints": sorted(results.values(), key=lambda r: r.slack),
             "cdc": sorted(cdc.values(), key=lambda r: r.slack),
             "cdc_only_endpoints": cdc_only,
-            "edge_slack": e_slack, "edge_arrival": e_arr,
+            "edge_slack": e_slack, "edge_arrival": e_arr, "edge_delay": e_eff,
             "loops": self.loops, "domains": self.domains,
         }
 
@@ -511,7 +577,7 @@ class STA:
             if cur is None or r.slack < cur.slack:
                 results[i] = r
 
-    def _annotate(self, arr, req, eff, e_slack, e_arr, extra_dis) -> None:
+    def _annotate(self, arr, req, eff, e_slack, e_arr, extra_dis, e_eff=None) -> None:
         g = self.g
         src, dst, dis = g.e_src, g.e_dst, self.disabled
         for e in range(g.m):
@@ -528,6 +594,8 @@ class STA:
                 e_slack[e] = rq - t
             if t > e_arr[e]:
                 e_arr[e] = t
+                if e_eff is not None:
+                    e_eff[e] = eff[e]
 
     def _required(self, results: dict, eff: list, extra_dis: set) -> list:
         g = self.g

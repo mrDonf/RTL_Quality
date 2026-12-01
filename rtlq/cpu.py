@@ -4,7 +4,7 @@ The tool is required to use at most N CPUs (default 4).  We enforce this in two 
   1. environment variables for thread pools (OpenMP/BLAS/Rayon/...) that child
      processes and native libraries honour;
   2. a hard process-affinity mask (Windows: SetProcessAffinityMask, Linux:
-     sched_setaffinity).  Child processes (Yosys, iverilog, workers) inherit it.
+     sched_setaffinity).  Child processes (Yosys, workers) inherit it.
 """
 
 from __future__ import annotations

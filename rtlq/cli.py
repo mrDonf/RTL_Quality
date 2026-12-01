@@ -1,12 +1,13 @@
 """rtlq command-line interface.
 
   rtlq analyze   design.v [more.v] [--top T] [--tech nangate45] [--clock 1000] [--html r.html] [--llm]
+                                                                   (--llm: review + RTL change suggestions)
   rtlq batch     dir_or_files...  [--jobs 4] [--csv out.csv]       (rank many LLM candidates)
   rtlq context   design.v ... [--with-prompt] -o ctx.md            (prompt/context for any LLM)
-  rtlq optimize  design.v --top T [--iterations 2]                 (LLM rewrite + re-estimate + equivalence check)
   rtlq techgen   --liberty lib.lib -o mytech.yaml                  (per-gate delays from a .lib)
   rtlq calibrate --truth truth.csv --tech mytech -o calib.json     (fit model to your synthesis results)
   rtlq techs                                                       (list built-in technologies)
+  rtlq gui       [design.v ...] [-f list.f] [--web]                (desktop app; --web: in the browser)
 """
 
 from __future__ import annotations
@@ -254,7 +255,7 @@ def _expand_inputs(args):
             args.top = fl.top
         for w in fl.warnings:
             print(f"rtlq: {w}", file=sys.stderr)
-    if hasattr(args, "files") and not args.files and args.cmd not in ("batch", "techgen", "calibrate", "techs"):
+    if hasattr(args, "files") and not args.files and args.cmd not in ("batch", "techgen", "calibrate", "techs", "gui"):
         raise SystemExit("rtlq: no source files given (positional files or -f filelist)")
 
 
@@ -298,15 +299,19 @@ def cmd_analyze(args):
     t0 = time.time()
     rep = analyze_design(args.files, tech, args.top, modes=modes, top_k=args.top_k, exceptions=_exceptions(args),
                          fe_opts=_fe(args), calibration=cal, group_paths=not args.all_bits)
-    if args.llm:
+    if args.llm or args.llm_answer:
         from .llm import review
 
-        print("  running LLM review ...", file=sys.stderr)
+        answer = None
+        if args.llm_answer:
+            answer = Path(args.llm_answer).read_text(encoding="utf-8")
+        else:
+            print("  running LLM review ...", file=sys.stderr)
         # the what-if re-analysis reuses the netlists, calibration and user exceptions of `rep`;
         # LLM-proposed exceptions never change rep.estimate (used by --fail-on-violation)
         rep.llm = review(rep, tech, args.files, rep.top, model=args.llm_model, effort=args.llm_effort,
                          apply_exceptions=not args.no_llm_exceptions, top_k=args.top_k, fe_opts=_fe(args),
-                         max_impact_pct=args.llm_max_impact, keep_comments=args.llm_keep_comments)
+                         max_impact_pct=args.llm_max_impact, keep_comments=args.llm_keep_comments, answer=answer)
         if args.llm_exceptions_out and not rep.llm.get("error"):
             from .llm import proposals_yaml
 
@@ -396,20 +401,6 @@ def cmd_context(args):
     return 0
 
 
-def cmd_optimize(args):
-    from .llm import optimize
-
-    from .calibrate import Calibration
-
-    s = optimize(args.files, args.top, _tech(args), args.out, iterations=args.iterations, model=args.llm_model,
-                 effort=args.llm_effort, allow_latency_change=args.allow_latency_change, fe_opts=_fe(args),
-                 verify="none" if args.no_equiv else args.verify, exceptions=_exceptions(args),
-                 calibration=Calibration.load(args.calib) if args.calib else None, min_gain_pct=args.min_gain,
-                 equiv_depth=args.equiv_depth, equiv_timeout=args.equiv_timeout)
-    print(json.dumps({k: v for k, v in s.items() if k != "history"}, indent=1, default=str))
-    return 0
-
-
 def cmd_techgen(args):
     import yaml
 
@@ -453,6 +444,25 @@ def cmd_calibrate(args):
     return 0
 
 
+def cmd_gui(args):
+    initial = {"files": list(args.files or []), "top": args.top or "", "tech": args.tech,
+               "clock": list(args.clock or []), "defines": list(args.define or []),
+               "includes": list(args.include or []), "libdirs": list(getattr(args, "libdir", None) or []),
+               "frontend": args.frontend, "ignore_unknown_modules": args.ignore_unknown_modules,
+               "ignore_io": args.ignore_io, "input_delay": args.input_delay, "output_delay": args.output_delay,
+               "exceptions": "\n".join([f"false_path {x}" for x in args.false_path or []] +
+                                       [f"multicycle {x}" for x in args.multicycle or []] +
+                                       [f"disable {x}" for x in args.disable or []]),
+               "autorun": bool(args.files) and not args.no_run}
+    if args.web:
+        from .gui.server import serve
+
+        return serve(args.host, args.port, open_browser=not args.no_browser, initial=initial)
+    from .gui.desktop import run
+
+    return run(initial, debug=args.debug_gui)
+
+
 def cmd_techs(args):
     from .tech import Tech, available_techs
 
@@ -491,6 +501,8 @@ def main(argv=None):
     p.add_argument("--llm-keep-comments", action="store_true",
                    help="send RTL comments to the LLM (removed by default: a comment is not evidence)")
     p.add_argument("--llm-exceptions-out", help="write the LLM-proposed exceptions to this YAML for human review")
+    p.add_argument("--llm-answer", metavar="FILE",
+                   help="use the JSON answer of any LLM to `rtlq context --with-prompt` instead of calling the API")
     p.add_argument("--fail-on-violation", action="store_true",
                    help="exit code 1 if the worst slack < 0 (LLM proposals never change it)")
     p.set_defaults(fn=cmd_analyze)
@@ -520,27 +532,6 @@ def main(argv=None):
     p.add_argument("--exceptions")
     p.set_defaults(fn=cmd_context)
 
-    p = sub.add_parser("optimize", help="LLM rewrite loop with fast timing feedback + equivalence checking")
-    _common(p)
-    p.add_argument("--out", default="rtlq_opt")
-    p.add_argument("--iterations", type=int, default=2)
-    p.add_argument("--allow-latency-change", action="store_true",
-                   help="allow pipelining (every output delayed by the declared number of cycles)")
-    p.add_argument("--verify", default="formal", choices=["formal", "sim", "none"],
-                   help="evidence needed to accept a rewrite: formal = SAT proof or bounded proof (default); "
-                        "sim = also random simulation when the formal check is inconclusive; none = no check")
-    p.add_argument("--no-equiv", action="store_true", help="same as --verify none")
-    p.add_argument("--min-gain", type=float, default=5.0, help="minimum estimated improvement in percent (default 5)")
-    p.add_argument("--equiv-depth", type=int, default=12, help="bounded-proof depth in cycles (default 12)")
-    p.add_argument("--equiv-timeout", type=float, default=120.0, help="formal check time limit in s (default 120)")
-    p.add_argument("--false-path", action="append")
-    p.add_argument("--multicycle", action="append")
-    p.add_argument("--disable", action="append")
-    p.add_argument("--exceptions")
-    p.add_argument("--llm-model", default=None)
-    p.add_argument("--llm-effort", default="high", choices=["low", "medium", "high", "xhigh", "max"])
-    p.set_defaults(fn=cmd_optimize)
-
     p = sub.add_parser("techgen", help="derive a tech file (gate delays) from a Liberty .lib")
     p.add_argument("--liberty", required=True, help="Liberty .lib (ASIC standard cells)")
     p.add_argument("-o", "--output")
@@ -559,6 +550,20 @@ def main(argv=None):
     p.add_argument("--embed", help="write the fitted calibration into this tech YAML")
     p.add_argument("--cpus", type=int, default=None)
     p.set_defaults(fn=cmd_calibrate, clock=None, arch=None, gate=None)
+
+    p = sub.add_parser("gui", help="open the graphical interface (desktop window; --web: in the browser)")
+    _common(p)
+    p.add_argument("--false-path", action="append", help="FROM:TO signal patterns (glob)")
+    p.add_argument("--multicycle", action="append", help="FROM:TO:N")
+    p.add_argument("--disable", action="append")
+    p.add_argument("--web", action="store_true",
+                   help="serve the interface to your browser instead of opening the desktop window")
+    p.add_argument("--debug-gui", action="store_true", help=argparse.SUPPRESS)
+    p.add_argument("--port", type=int, default=8765, help="--web: port to listen on (default 8765; the next free one is used)")
+    p.add_argument("--host", default="127.0.0.1", help="--web: address to bind (default 127.0.0.1: this machine only)")
+    p.add_argument("--no-browser", action="store_true", help="--web: do not open the browser, only print the address")
+    p.add_argument("--no-run", action="store_true", help="fill the form from the given files but do not start the analysis")
+    p.set_defaults(fn=cmd_gui)
 
     p = sub.add_parser("techs", help="list built-in technologies")
     p.set_defaults(fn=cmd_techs)

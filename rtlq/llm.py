@@ -9,10 +9,8 @@ Division of labour ("the LLM proposes, the tool checks"):
     not the reported path's start/end, low confidence), quantifies the others in a what-if STA
     run on top of the user's own exceptions, and never lets them change the estimate, the slack
     check (--fail-on-violation) or rankings - a human must review and pass them with --exceptions;
-  * `optimize` closes the loop (RTLRewriter / VeriPPA style) with this fast estimator as the
-    timing oracle; a rewrite is accepted only when it keeps the ports, follows the latency policy,
-    improves the estimate by a minimum margin and passes an equivalence check (formal SAT
-    induction / bounded proof with Yosys, random simulation as optional fallback) - fail-closed.
+  * RTL changes are only SUGGESTED (location, technique, expected effect, a sketch of the lines to
+    change): the tool never rewrites the design; the designer decides and edits.
 """
 
 from __future__ import annotations
@@ -21,7 +19,6 @@ import json
 import os
 import re
 from pathlib import Path
-from string import Template
 
 DEFAULT_MODEL = os.environ.get("RTLQ_LLM_MODEL", "claude-opus-5-5")
 
@@ -184,17 +181,54 @@ def _check_proposal(p: dict, paths: dict, min_confidence: float) -> str | None:
     return None
 
 
+def parse_answer(answer) -> dict:
+    """A review answer obtained elsewhere (`rtlq context --with-prompt` pasted into any LLM): JSON
+    text (optionally inside a ```json fence) or a dict, brought to the shape of the review schema."""
+    if isinstance(answer, str):
+        txt = answer.strip()
+        m = re.search(r"```(?:json)?\s*(\{.*\})\s*```", txt, re.S)
+        if m:
+            txt = m.group(1)
+        elif "{" in txt and "}" in txt:
+            txt = txt[txt.index("{"):txt.rindex("}") + 1]
+        try:
+            answer = json.loads(txt)
+        except ValueError as exc:
+            raise ValueError(f"the answer is not valid JSON: {exc}") from None
+    if not isinstance(answer, dict):
+        raise ValueError("the answer must be a JSON object")
+    props = load_schema("review_schema.json")["properties"]
+    out = {}
+    for key, spec in props.items():
+        v = answer.get(key, "" if spec.get("type") == "string" else [])
+        if spec.get("type") == "array":
+            if not isinstance(v, list):
+                raise ValueError(f"'{key}' must be a list")
+            v = [x for x in v if isinstance(x, dict)]
+        elif not isinstance(v, str):
+            v = str(v)
+        out[key] = v
+    if not any(out.values()):
+        raise ValueError("the answer has none of the expected fields (" + ", ".join(props) + ")")
+    return out
+
+
 def review(rep, tech=None, files=None, top=None, model: str = DEFAULT_MODEL, effort: str = "high",
            apply_exceptions: bool = True, min_confidence: float = 0.8, top_k: int = 5, fe_opts=None,
-           max_impact_pct: float = 25.0, keep_comments: bool = False) -> dict:
+           max_impact_pct: float = 25.0, keep_comments: bool = False, answer=None) -> dict:
     """LLM review.  Path verdicts become *proposed* exceptions: vague ones are rejected, the others
     are quantified by a what-if STA run (same netlists, calibration and user exceptions) and stay
-    advisory.  `tech`, `files`, `top`, `fe_opts` are only used when `rep` carries no netlists."""
-    out = {"model": model}
-    ctx = build_context(rep, top_k, keep_comments=keep_comments)
+    advisory; RTL optimisations are suggestions only.  With `answer` (the JSON answer of any LLM to
+    `build_review_prompt`) no API call is made.  `tech`, `files`, `top`, `fe_opts` are only used
+    when `rep` carries no netlists."""
+    out = {"model": model if answer is None else "external answer"}
     try:
-        data, usage = _call(load_prompt("review_system.md"), ctx + "\n\n" + load_prompt("review_user.md"),
-                            load_schema("review_schema.json"), model, effort)
+        if answer is not None:
+            data, usage = parse_answer(answer), {}
+        else:
+            ctx = build_context(rep, top_k, keep_comments=keep_comments)
+            data, usage = _call(load_prompt("review_system.md"), ctx + "\n\n" + load_prompt("review_user.md"),
+                                load_schema("review_schema.json"), model, effort)
     except Exception as exc:  # noqa: BLE001
         out["error"] = str(exc)
         return out
@@ -274,136 +308,3 @@ def proposals_yaml(llm_out: dict) -> str:
         if p.get("status") == "proposed":
             head += f"#  path {p['path_id']} {p['from']} -> {p['to']}: {p['reason'][:150]}\n"
     return head + yaml.safe_dump({"false_paths": fps, "multicycle": mcs}, sort_keys=False)
-
-
-# ------------------------------------------------------- optimise loop
-def optimize(files, top, tech, out_dir, iterations=2, model=DEFAULT_MODEL, effort="high",
-             allow_latency_change=False, check_equiv=True, fe_opts=None, log=print, verify: str | None = None,
-             exceptions=None, calibration=None, min_gain_pct: float = 5.0, equiv_depth: int = 12,
-             equiv_timeout: float = 120.0) -> dict:
-    """LLM rewrite loop.  A candidate is accepted only when (fail-closed) it keeps the port list,
-    follows the latency policy, elaborates, still has timed paths, passes the equivalence check at
-    the requested level (`verify`: formal | sim | none) and improves the best estimate by at least
-    `min_gain_pct` percent.  Rejection reasons are fed back to the LLM in the next iteration."""
-    import copy
-
-    from .analyze import analyze_design
-    from .equiv import ACCEPT, check_equivalence, describe, design_ports
-    from .netlist import Netlist
-
-    verify = verify or ("formal" if check_equiv else "none")
-    if verify not in ACCEPT:
-        raise ValueError(f"verify must be one of {', '.join(ACCEPT)}")
-    out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    rep0 = analyze_design(files, tech, top, fe_opts=fe_opts, exceptions=exceptions, calibration=calibration)
-    top = rep0.top
-
-    def ports_of(rep):
-        fr = rep._fe.get("word") or next(iter(rep._fe.values()))
-        return design_ports(Netlist(fr.netlist_json, fr.top))
-
-    ports = ports_of(rep0)
-    base_ps = rep0.estimate["nominal_min_period_ps"]
-    if base_ps <= 0:
-        raise RuntimeError("the original design has no timed path to optimise")
-    best = {"iteration": 0, "files": list(files), "min_period_ps": base_ps, "rep": rep0}
-    history = [{"iteration": 0, "min_period_ps": base_ps, "files": list(files), "accepted": True}]
-    feedback: list[str] = []
-    log(f"  baseline: {base_ps:.0f} ps (verification level: {verify})")
-    for it in range(1, iterations + 1):
-        policy = ("You MAY add pipeline stages: report the added cycles in latency_change_cycles (every output "
-                  "must be delayed by exactly that number of cycles)." if allow_latency_change else
-                  "You MUST NOT change latency or cycle behaviour (latency_change_cycles must be 0).")
-        fb = ""
-        if feedback:
-            fb = ("Earlier attempts were REJECTED by the checker; do not repeat these mistakes:\n" +
-                  "\n".join(f"- {x}" for x in feedback[-4:]))
-        tmpl = load_prompt("optimize_user.md")
-        user = build_context(best["rep"]) + "\n\n" + Template(tmpl).safe_substitute(
-            target_ps=f"{best['min_period_ps']:.0f}", policy=policy, top=top, feedback=fb)
-        if fb and "$feedback" not in tmpl:
-            user += "\n\n" + fb
-        try:
-            data, usage = _call(load_prompt("optimize_system.md"), user, load_schema("optimize_schema.json"), model,
-                                effort)
-        except Exception as exc:  # noqa: BLE001
-            history.append({"iteration": it, "error": str(exc), "accepted": False})
-            log(f"  iteration {it}: LLM error: {exc}")
-            break
-        d = out_dir / f"iter{it}"
-        d.mkdir(exist_ok=True)
-        new_files = []
-        for f in data.get("files", []):
-            name = Path(f["name"]).name
-            if not name.endswith((".v", ".sv", ".vh", ".svh")):
-                continue
-            pth = d / name
-            pth.write_text(f["content"], encoding="utf-8")
-            if not name.endswith((".vh", ".svh")):
-                new_files.append(str(pth))
-        lat = int(data.get("latency_change_cycles") or 0)
-        rec = {"iteration": it, "files": new_files, "explanation": data.get("explanation"),
-               "latency_change_cycles": lat, "usage": usage}
-        fe_new = copy.copy(fe_opts) if fe_opts else None
-        if fe_new is not None:
-            fe_new.include_dirs = [str(d)] + list(fe_new.include_dirs)
-        reject, rep = None, None
-        if not new_files:
-            reject = "no Verilog/SystemVerilog source file was returned"
-        elif lat and not allow_latency_change:
-            reject = (f"latency policy violated: latency_change_cycles={lat} but the latency must not change "
-                      "(rerun with --allow-latency-change to permit pipelining)")
-        elif not 0 <= lat <= 16:
-            reject = f"invalid latency_change_cycles={lat}"
-        if reject is None:
-            try:
-                rep = analyze_design(new_files, tech, top, fe_opts=fe_new or None, exceptions=exceptions,
-                                     calibration=calibration)
-                rec["min_period_ps"] = rep.estimate["nominal_min_period_ps"]
-            except Exception as exc:  # noqa: BLE001
-                reject = f"does not elaborate: {str(exc).strip()[-600:]}"
-        if reject is None and (rec["min_period_ps"] <= 0 or rep.estimate.get("n_endpoints", 1) == 0):
-            reject = "no timed path left (logic removed or disconnected)"
-        if reject is None:
-            pn = ports_of(rep)
-            if [(n, dd, w) for n, dd, w, _ in pn] != [(n, dd, w) for n, dd, w, _ in ports]:
-                reject = "the port list changed (names, directions and widths must be kept)"
-        if reject is None:
-            gain = 100.0 * (1.0 - rec["min_period_ps"] / best["min_period_ps"])
-            rec["gain_pct"] = round(gain, 1)
-            if gain < min_gain_pct:
-                reject = (f"estimated {rec['min_period_ps']:.0f} ps is only {gain:.1f}% better than the best "
-                          f"{best['min_period_ps']:.0f} ps (minimum gain {min_gain_pct:.0f}%)")
-        if reject is None:
-            if verify == "none":
-                eq = {"status": "unchecked"}
-            else:
-                eq = check_equivalence(files, new_files, top, ports, fe_opts, fe_new, latency=lat, depth=equiv_depth,
-                                       timeout=equiv_timeout, gate_incs=[str(d)])
-            rec["equivalence"] = eq
-            rec["equivalence_summary"] = describe(eq)
-            if eq["status"] not in ACCEPT[verify]:
-                reject = f"equivalence check: {describe(eq)}"
-        rec["accepted"] = reject is None
-        if reject:
-            rec["rejected_because"] = reject
-            feedback.append(f"attempt {it}: {reject[:1500]}")
-            log(f"  iteration {it}: REJECTED - {reject[:300]}")
-        else:
-            log(f"  iteration {it}: accepted, {rec['min_period_ps']:.0f} ps ({rec['equivalence_summary']})")
-            best = {"iteration": it, "files": new_files, "min_period_ps": rec["min_period_ps"], "rep": rep,
-                    "equivalence": rec["equivalence"]["status"]}
-        history.append(rec)
-    err = rep0.estimate.get("expected_error_pct")
-    imp = round(100 * (1 - best["min_period_ps"] / base_ps), 1)
-    summary = {"baseline_ps": base_ps, "best_ps": best["min_period_ps"], "best_iteration": best["iteration"],
-               "best_files": best["files"], "improvement_pct": imp,
-               "best_equivalence": best.get("equivalence", "original design"), "verification_level": verify,
-               "history": [{k: v for k, v in h.items() if k != "rep"} for h in history]}
-    if best["iteration"] and err and imp < err:
-        summary["note"] = (f"the improvement ({imp:.1f}%) is within the estimator's absolute error band "
-                           f"(+/-{err:.0f}%); relative comparisons of two versions are tighter, but confirm with "
-                           "synthesis")
-    (out_dir / "optimize_summary.json").write_text(json.dumps(summary, indent=1, default=str))
-    return summary

@@ -12,6 +12,7 @@ keywords = ["rtl", "verilog", "systemverilog", "static timing analysis", "critic
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
+    "Environment :: Win32 (MS Windows)",
     "Intended Audience :: Science/Research",
     "Operating System :: POSIX :: Linux",
     "Operating System :: MacOS",
@@ -28,6 +29,8 @@ dependencies = [
 
 [project.optional-dependencies]
 llm = ["anthropic>=1.0"]
+gui = ["pywebview>=5"]          # desktop window of `rtlq gui` (WebView2 / WebKit)
+build = ["pyinstaller>=6"]       # packaging/build_app.py: standalone desktop app
 dev = ["pytest>=7"]
 
 [project.urls]
@@ -37,11 +40,14 @@ Issues = "https://github.com/mrDonf/RTL_Quality/issues"
 [project.scripts]
 rtlq = "rtlq.cli:main"
 
+[project.gui-scripts]
+rtlq-gui = "rtlq.gui.desktop:main"   # desktop app launcher (no console window)
+
 [tool.setuptools.packages.find]
 include = ["rtlq*"]
 
 [tool.setuptools.package-data]
-rtlq = ["tech/*.yaml", "prompts/*.md", "prompts/*.json"]
+rtlq = ["tech/*.yaml", "prompts/*.md", "prompts/*.json", "gui/static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

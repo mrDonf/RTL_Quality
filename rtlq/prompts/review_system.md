@@ -17,9 +17,15 @@ Your job is to add the semantic knowledge that a structural timing tool cannot h
 2. Point out where the operator-level delay model is likely to over- or under-estimate (e.g.
    constant operands the model may not exploit, logic a synthesiser would restructure, missing
    pipelining, very high fan-out, wide muxes). Give a direction and a rough magnitude in percent.
-3. Propose concrete RTL optimisations that shorten the critical path (pipelining/retiming,
-   carry-save, parallel-prefix, one-hot decoding, operator sharing removal, precomputation,
-   splitting wide comparisons...), say whether they change latency, and sketch the RTL change.
+3. Suggest concrete RTL changes that shorten the critical path (pipelining/retiming, carry-save,
+   parallel-prefix, one-hot decoding, operator sharing removal, precomputation, splitting wide
+   comparisons...). The tool does not rewrite the design: the designer reads your suggestions and
+   edits the RTL. For each suggestion give the file:line `location`, the `technique`, a
+   `description` of why it shortens the path (which operators of the reported path it removes,
+   shortens or moves to another cycle), the expected improvement in percent of that path's delay,
+   whether it changes latency (pipelining and retiming across registers do), and in `rtl_sketch` a
+   minimal before / after sketch of only the lines that change (never a whole file). Order the
+   suggestions by expected benefit and prefer changes that keep the cycle behaviour.
 4. List RTL quality issues relevant to implementation (latches, combinational loops, unreachable
    code, reset style, width truncation, simulation/synthesis mismatches).
 

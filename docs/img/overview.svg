@@ -63,8 +63,8 @@ text { font-family: 'DejaVu Sans Mono', Menlo, Consolas, 'Liberation Mono', mono
 <text x="280" y="722.5" text-anchor="middle">(exit code)</text>
 <rect x="370" y="668" width="170" height="67" rx="0" class="d"/>
 <text x="455" y="688.5" text-anchor="middle" class="b">6  LLM layer</text>
-<text x="455" y="705.5" text-anchor="middle">review, optimize,</text>
-<text x="455" y="722.5" text-anchor="middle">context</text>
+<text x="455" y="705.5" text-anchor="middle">review, suggested</text>
+<text x="455" y="722.5" text-anchor="middle">RTL changes</text>
 <polyline points="280,628 280,668" class="a" marker-end="url(#h)"/>
 <polyline points="280,648 105,648 105,668" class="a" marker-end="url(#h)"/>
 <polyline points="280,648 455,648 455,668" class="a" marker-end="url(#h)"/>
