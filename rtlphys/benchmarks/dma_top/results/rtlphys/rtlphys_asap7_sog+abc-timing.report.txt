@@ -1,0 +1,68 @@
+rtlphys  dma_top  on asap7 (FF)   placer: dreamplace, timing from: placed
+
+SOG  netlist     116895 cells, 12881 flops, 16480.5 um2 (sog)
+Floorplan        die 167.7 x 167.7 um, utilization 0.65, repair: +13632 buffers, 4927 resized
+Wirelength       HPWL 372832 um
+
+PREDICTION (ensemble of calibrated ABC_RT+SOG views, leave-one-out error 9.8%)
+  clk            min period 2257.1 ps   Fmax 443.0 MHz   logic 1955.8 + wires 301.3 (13%)
+                 per view: SOG 2463.1, ABC_RT 2068.4  (spread 19.1%)
+
+Measured on the placed SOG netlist (ps) with wires   no wires  pre-repair
+  WNS                 -3286.72   -2568.22   -18320.79
+  TNS               -7250783.0 -5387855.5 -98900432.0
+  clk            period_min 4086.7     3368.2   Fmax 245 MHz
+                 wires account for 18% of the minimum period
+
+Congestion (DREAMPlace RUDY, 64x64 bins)
+  mean 0.18  p95 0.37  max 0.51   overflow bins 0 (0.0%)   -> none
+  RTL lines with the most cells in congested bins:
+    dma_ch_fifo.sv:229                  217 cells (26% of the line's cells)
+    dma_ch_regs.sv:612                  202 cells (14% of the line's cells)
+    dma_ch_regs.sv:611                  154 cells (16% of the line's cells)
+    dma_channel.sv:532                  141 cells (43% of the line's cells)
+    dma_ch_link.sv:231                  121 cells (38% of the line's cells)
+    dma_ch_rdeng.sv:183                 113 cells (32% of the line's cells)
+    dma_ch_fifo.sv:238                   97 cells (31% of the line's cells)
+    dma_ch_regs.sv:234                   97 cells (4% of the line's cells)
+
+Critical paths (top 10):  slack | cell | wire RC | wire impact | levels | span
+   -3287.0  3790.9   290.1       -  214   1670.5um  g_ch[0].u_ch.c_str_io$_DFFE_PN0P_/QN -> g_ch[0].u_ch.u_wagen.s_cur[240]$_DFFE_PN0P_/D
+           via dma_channel.sv:690 > dma_ch_rdeng.sv:151 > dma_channel.sv:792 > dma_channel.sv:1050 > dma_channel.sv:1053 > dma_channel.sv:857 > dma_channel.sv:1052 > dma_channel.sv:853 ...
+   -3286.0  3788.9   291.1   761.0  214   1668.5um  g_ch[0].u_ch.c_str_io$_DFFE_PN0P_/QN -> g_ch[0].u_ch.u_wagen.s_cur[237]$_DFFE_PN0P_/D
+           via dma_channel.sv:690 > dma_ch_rdeng.sv:151 > dma_channel.sv:792 > dma_channel.sv:1050 > dma_channel.sv:1053 > dma_channel.sv:857 > dma_channel.sv:1052 > dma_channel.sv:853 ...
+   -3286.0  3789.9   290.1   761.0  214   1661.4um  g_ch[0].u_ch.c_str_io$_DFFE_PN0P_/QN -> g_ch[0].u_ch.u_wagen.s_cur[235]$_DFFE_PN0P_/D
+           via dma_channel.sv:690 > dma_ch_rdeng.sv:151 > dma_channel.sv:792 > dma_channel.sv:1050 > dma_channel.sv:1053 > dma_channel.sv:857 > dma_channel.sv:1052 > dma_channel.sv:853 ...
+   -3286.0  3789.9   290.1   761.0  214   1666.4um  g_ch[0].u_ch.c_str_io$_DFFE_PN0P_/QN -> g_ch[0].u_ch.u_wagen.s_cur[239]$_DFFE_PN0P_/D
+           via dma_channel.sv:690 > dma_ch_rdeng.sv:151 > dma_channel.sv:792 > dma_channel.sv:1050 > dma_channel.sv:1053 > dma_channel.sv:857 > dma_channel.sv:1052 > dma_channel.sv:853 ...
+   -3285.0  3789.9   290.1       -  214   1662.5um  g_ch[0].u_ch.c_str_io$_DFFE_PN0P_/QN -> g_ch[0].u_ch.u_wagen.s_cur[271]$_DFFE_PN0P_/D
+           via dma_channel.sv:690 > dma_ch_rdeng.sv:151 > dma_channel.sv:792 > dma_channel.sv:1050 > dma_channel.sv:1053 > dma_channel.sv:857 > dma_channel.sv:1052 > dma_channel.sv:853 ...
+   -3285.0  3789.9   290.1       -  214   1670.1um  g_ch[0].u_ch.c_str_io$_DFFE_PN0P_/QN -> g_ch[0].u_ch.u_wagen.s_cur[273]$_DFFE_PN0P_/D
+           via dma_channel.sv:690 > dma_ch_rdeng.sv:151 > dma_channel.sv:792 > dma_channel.sv:1050 > dma_channel.sv:1053 > dma_channel.sv:857 > dma_channel.sv:1052 > dma_channel.sv:853 ...
+   -3285.0  3788.9   290.1       -  214   1668.7um  g_ch[0].u_ch.c_str_io$_DFFE_PN0P_/QN -> g_ch[0].u_ch.u_wagen.s_cur[234]$_DFFE_PN0P_/D
+           via dma_channel.sv:690 > dma_ch_rdeng.sv:151 > dma_channel.sv:792 > dma_channel.sv:1050 > dma_channel.sv:1053 > dma_channel.sv:857 > dma_channel.sv:1052 > dma_channel.sv:853 ...
+   -3285.0  3788.9   290.1   760.0  214   1664.4um  g_ch[0].u_ch.c_str_io$_DFFE_PN0P_/QN -> g_ch[0].u_ch.u_wagen.s_cur[236]$_DFFE_PN0P_/D
+           via dma_channel.sv:690 > dma_ch_rdeng.sv:151 > dma_channel.sv:792 > dma_channel.sv:1050 > dma_channel.sv:1053 > dma_channel.sv:857 > dma_channel.sv:1052 > dma_channel.sv:853 ...
+   -3285.0  3787.9   291.1   760.0  214   1665.8um  g_ch[0].u_ch.c_str_io$_DFFE_PN0P_/QN -> g_ch[0].u_ch.u_wagen.s_cur[272]$_DFFE_PN0P_/D
+           via dma_channel.sv:690 > dma_ch_rdeng.sv:151 > dma_channel.sv:792 > dma_channel.sv:1050 > dma_channel.sv:1053 > dma_channel.sv:857 > dma_channel.sv:1052 > dma_channel.sv:853 ...
+   -3284.0  3787.9   291.1       -  214   1667.6um  g_ch[0].u_ch.c_str_io$_DFFE_PN0P_/QN -> g_ch[0].u_ch.u_wagen.s_cur[266]$_DFFE_PN0P_/D
+           via dma_channel.sv:690 > dma_ch_rdeng.sv:151 > dma_channel.sv:792 > dma_channel.sv:1050 > dma_channel.sv:1053 > dma_channel.sv:857 > dma_channel.sv:1052 > dma_channel.sv:853 ...
+
+RTL lines on critical paths (worst slack first):
+  dma_channel.sv:690               slack  -3287.0  wire impact  761.0  cells 1417
+  dma_ch_rdeng.sv:151              slack  -3287.0  wire impact  761.0  cells 11
+  dma_channel.sv:792               slack  -3287.0  wire impact  761.0  cells 4
+  dma_channel.sv:1050              slack  -3287.0  wire impact  761.0  cells 22
+  dma_channel.sv:1053              slack  -3287.0  wire impact  761.0  cells 97
+  dma_channel.sv:857               slack  -3287.0  wire impact  761.0  cells 5
+  dma_channel.sv:1052              slack  -3287.0  wire impact  761.0  cells 7
+  dma_channel.sv:853               slack  -3287.0  wire impact  761.0  cells 12
+  dma_ch_trig.sv:92                slack  -3287.0  wire impact  761.0  cells 392
+  dma_ch_agen.sv:414               slack  -3287.0  wire impact  761.0  cells 8
+  dma_ch_agen.sv:474               slack  -3287.0  wire impact  761.0  cells 1987
+  dma_ch_agen.sv:356               slack  -3287.0  wire impact  761.0  cells 40
+  dma_ch_agen.sv:148               slack  -3287.0  wire impact  761.0  cells 187
+  dma_ch_agen.sv:152               slack  -3287.0  wire impact  761.0  cells 1123
+  dma_ch_agen.sv:260               slack  -3287.0  wire impact  761.0  cells 22
+
+Runtime  netlist 58.8s  floorplan 4.9s  placement 39.2s  sta 213.2s  total 931.5s

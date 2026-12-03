@@ -1,0 +1,1537 @@
+rtlq 0.1.0 - synthesis-free RTL timing estimate
+====================================================================================================
+ Design      : dma_top   (dma_pkg.sv, dma_addr_map.sv, dma_ch_agen.sv, dma_ch_fifo.sv, dma_ch_link.sv, dma_ch_rdeng.sv, dma_ch_rdp.sv, dma_ch_regs.sv, dma_ch_trig.sv, dma_channel.sv, dma_cdc_sync.sv, dma_fifo_ff.sv, dma_lrg_arb.sv, dma_reg_slice.sv, dma_reset_sync.sv, dma_sram_2p.sv, dma_apb_if.sv, dma_biu.sv, dma_lpi.sv, dma_top.sv, dma_trig_mtx.sv, dma_unit.sv)
+ Technology  : nangate45   clock period 3,000 ps
+----------------------------------------------------------------------------------------------------
+ Critical path (min clock period) : 3,938 ps   ->  Fmax ~ 254 MHz   [calibrated ensemble]
+ Expected error (leave-one-out)   : +/-14% (MAPE on the calibration set)
+ Slack @ 3,000 ps                 : -938 ps   ** TIMING VIOLATION **
+ Representations (cross-check)    : word-level 3,979 ps | bit-level SOG 3,912 ps   (agreement: good)
+ Critical endpoint                : u_lpi.tgt[0] -> g_ch[0].u_ch.u_ragen.s_nxt[213]   data path 3,835 ps, 96 gate levels
+ Endpoints                        : 7938 (1200 violating, TNS -1,020,077 ps)   clocks: clk
+ Inventory                        : 7920 FF bits, 5264 memory bits
+----------------------------------------------------------------------------------------------------
+ Top 50 critical paths (word-level operator model, one per endpoint signal)
+ #1  u_lpi.tgt[0] (reg) -> g_ch[0].u_ch.u_ragen.s_nxt[213] (reg)   arrival 3,941 ps  required 2,962 ps  slack -979 ps   [96 gate levels, 34 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         105      105  launch: reg u_lpi.tgt                                            
+          52      157  eq 4b                                          dma_lpi.sv:179     ~1044y
+           7      164  complex gate (AOI/OAI)                         dma_lpi.sv:179     (internal)
+          55      219  OR-tree x7 (re-balanced chain)                 dma_unit.sv:235    u_unit.s_pause_any
+          52      271  mux2                                           dma_unit.sv:241    c_pause[0]
+          70      342  OR-tree x3 (re-balanced chain)                 dma_channel.sv:390 g_ch[0].u_ch.pause_req
+          70      412  AND-tree x8 (re-balanced chain)                dma_channel.sv:393 g_ch[0].u_ch.run
+          40      452  AND-tree x2                                    dma_channel.sv:853 g_ch[0].u_ch.r_ok_run
+          70      522  AND-tree x6 (re-balanced chain)                dma_channel.sv:903 g_ch[0].u_ch.ra_pop
+         139      661  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[0].u_ch.u_ragen.do_pop
+          84      746  mux2 select                                    dma_ch_agen.sv:474 g_ch[0].u_ch.u_ragen.si[154]
+         164      910  mux with constant input = or gate              dma_ch_agen.sv:148 ~2667y[0]
+         179     1089  alu 10b                                        dma_ch_agen.sv:152 ~alu#28682[9]
+         186     1275  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:261 ~2674[0]
+         179     1454  alu 10b                                        dma_ch_agen.sv:152 ~alu#28687[9]
+         199     1653  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 g_ch[0].u_ch.u_ragen.lim_e[0
+          44     1697  alu 10b xor                                    dma_ch_agen.sv:288 ~alu#28701[0]
+         100     1798  complex gate (AOI/OAI)                         dma_ch_agen.sv:288 (internal)
+          68     1866  mux with constant input = or gate              dma_ch_agen.sv:288 ~2696y[0]
+         179     2045  alu 12b                                        dma_ch_agen.sv:156 ~alu#28723[11]
+          78     2123  mux2 select                                    dma_ch_agen.sv:156 ~2699y[0]
+         179     2302  alu 12b                                        dma_ch_agen.sv:156 ~alu#28733[11]
+         114     2416  mux2 select                                    dma_ch_agen.sv:156 ~2711y[1]
+         192     2607  alu 11b                                        dma_ch_agen.sv:304 ~2715y[8]
+         184     2791  alu 9b                                         dma_ch_agen.sv:306 ~2717y[8]
+          68     2860  priority-mux x5 (AND-OR restructured)          dma_ch_agen.sv:289 ~2766[8]
+         158     3017  shr 9b by 3b (3 mux levels)                    dma_ch_agen.sv:331 ~2770y[0]
+          75     3092  pmux 2-way x1b (AND-OR)                        dma_ch_agen.sv:276 ~2775[0]
+         210     3302  alu 32b                                        dma_ch_agen.sv:365 ~2792y[16]
+         145     3447  logic_not x32                                  dma_ch_agen.sv:366 ~2794y
+         105     3552  AND-tree x4 (re-balanced chain)                dma_ch_agen.sv:366 ~2797y
+         220     3772  priority-mux x4 (AND-OR restructured)          dma_ch_agen.sv:366 ~2799[5]
+          96     3868  priority-mux x4 (AND-OR restructured)          dma_ch_agen.sv:266 g_ch[0].u_ch.u_ragen.so[213]
+          31     3899  mux with constant input = and gate             dma_ch_agen.sv:462 ~2885[213]
+          42     3941  register input (enable mux)                    dma_ch_agen.sv:457 (internal)
+          38     3979  setup / output delay                          
+
+ #2  u_lpi.tgt[0] (reg) -> g_ch[1].u_ch.u_ragen.s_nxt[213] (reg)   arrival 3,941 ps  required 2,962 ps  slack -979 ps   [96 gate levels, 34 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         105      105  launch: reg u_lpi.tgt                                            
+          52      157  eq 4b                                          dma_lpi.sv:179     ~1044y
+           7      164  complex gate (AOI/OAI)                         dma_lpi.sv:179     (internal)
+          55      219  OR-tree x7 (re-balanced chain)                 dma_unit.sv:235    u_unit.s_pause_any
+          52      271  mux2                                           dma_unit.sv:241    c_pause[1]
+          70      342  OR-tree x3 (re-balanced chain)                 dma_channel.sv:390 g_ch[1].u_ch.pause_req
+          70      412  AND-tree x8 (re-balanced chain)                dma_channel.sv:393 g_ch[1].u_ch.run
+          40      452  AND-tree x2                                    dma_channel.sv:853 g_ch[1].u_ch.r_ok_run
+          70      522  AND-tree x6 (re-balanced chain)                dma_channel.sv:903 g_ch[1].u_ch.ra_pop
+         139      661  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[1].u_ch.u_ragen.do_pop
+          84      746  mux2 select                                    dma_ch_agen.sv:419 g_ch[1].u_ch.u_ragen.si[154]
+         164      910  mux with constant input = or gate              dma_ch_agen.sv:148 ~7063y[0]
+         179     1089  alu 10b                                        dma_ch_agen.sv:152 ~alu#30223[9]
+         186     1275  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:261 ~7070[0]
+         179     1454  alu 10b                                        dma_ch_agen.sv:152 ~alu#30228[9]
+         199     1653  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 g_ch[1].u_ch.u_ragen.lim_e[0
+          44     1697  alu 10b xor                                    dma_ch_agen.sv:288 ~alu#30242[0]
+         100     1798  complex gate (AOI/OAI)                         dma_ch_agen.sv:288 (internal)
+          68     1866  mux with constant input = or gate              dma_ch_agen.sv:288 ~7092y[0]
+         179     2045  alu 12b                                        dma_ch_agen.sv:156 ~alu#30264[11]
+          78     2123  mux2 select                                    dma_ch_agen.sv:156 ~7095y[0]
+         179     2302  alu 12b                                        dma_ch_agen.sv:156 ~alu#30274[11]
+         114     2416  mux2 select                                    dma_ch_agen.sv:156 ~7107y[1]
+         192     2607  alu 11b                                        dma_ch_agen.sv:304 ~7111y[8]
+         184     2791  alu 9b                                         dma_ch_agen.sv:306 ~7113y[8]
+          68     2860  priority-mux x5 (AND-OR restructured)          dma_ch_agen.sv:289 ~7162[8]
+         158     3017  shr 9b by 3b (3 mux levels)                    dma_ch_agen.sv:331 ~7166y[0]
+          75     3092  pmux 2-way x1b (AND-OR)                        dma_ch_agen.sv:276 ~7171[0]
+         210     3302  alu 32b                                        dma_ch_agen.sv:365 ~7188y[16]
+         145     3447  logic_not x32                                  dma_ch_agen.sv:366 ~7190y
+         105     3552  AND-tree x4 (re-balanced chain)                dma_ch_agen.sv:366 ~7193y
+         220     3772  priority-mux x4 (AND-OR restructured)          dma_ch_agen.sv:366 ~7195[5]
+          96     3868  priority-mux x4 (AND-OR restructured)          dma_ch_agen.sv:266 g_ch[1].u_ch.u_ragen.so[213]
+          31     3899  mux with constant input = and gate             dma_ch_agen.sv:462 ~7281[213]
+          42     3941  register input (enable mux)                    dma_ch_agen.sv:457 (internal)
+          38     3979  setup / output delay                          
+
+ #3  g_ch[0].u_ch.c_str_in (reg) -> g_ch[0].u_ch.u_wagen.s_nxt[245] (reg)   arrival 3,906 ps  required 2,962 ps  slack -944 ps   [89 gate levels, 28 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg g_ch[0].u_ch.c_str_in                                
+          74      271  mux2 select                                    dma_channel.sv:105 g_ch[0].u_ch.wsrc_avail[0]
+         140      411  alu 8b                                         dma_channel.sv:105 ~alu#29540[7]
+           7      417  complex gate (AOI/OAI)                         dma_channel.sv:860 (internal)
+         122      540  AND-tree x7 (re-balanced chain)                dma_channel.sv:105 g_ch[0].u_ch.wa_pop
+         139      679  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[0].u_ch.u_wagen.do_pop
+         114      793  mux2 select                                    dma_ch_agen.sv:474 g_ch[0].u_ch.u_wagen.si[122]
+         161      954  mux with constant input = or gate              dma_ch_agen.sv:148 ~3253y[0]
+         179     1133  alu 10b                                        dma_ch_agen.sv:152 ~alu#29350[9]
+         186     1319  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:260 ~3256[0]
+         179     1498  alu 10b                                        dma_ch_agen.sv:152 ~alu#29355[9]
+         186     1684  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 ~3261[0]
+         179     1863  alu 10b                                        dma_ch_agen.sv:152 ~alu#29360[9]
+         199     2062  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:263 g_ch[0].u_ch.u_wagen.lim_e[0
+          44     2106  alu 10b xor                                    dma_ch_agen.sv:288 ~alu#29374[0]
+         100     2206  complex gate (AOI/OAI)                         dma_ch_agen.sv:288 (internal)
+          68     2275  mux with constant input = or gate              dma_ch_agen.sv:288 ~3285y[0]
+         179     2454  alu 12b                                        dma_ch_agen.sv:156 ~alu#29396[11]
+          78     2532  mux2 select                                    dma_ch_agen.sv:156 ~3288y[0]
+         179     2711  alu 12b                                        dma_ch_agen.sv:156 ~alu#29391[11]
+          68     2779  mux2 select                                    dma_ch_agen.sv:156 ~3292y[2]
+          59     2838  mux2                                           dma_ch_agen.sv:289 ~3307[2]
+         158     2995  shr 9b by 3b (3 mux levels)                    dma_ch_agen.sv:331 ~3309y[0]
+          75     3070  pmux 2-way x1b (AND-OR)                        dma_ch_agen.sv:276 ~3314[0]
+         213     3283  alu 32b                                        dma_ch_agen.sv:352 ~3328y[16]
+         258     3541  logic_not x32                                  dma_ch_agen.sv:375 ~3338y
+         292     3833  priority-mux x5 (AND-OR restructured)          dma_ch_agen.sv:266 g_ch[0].u_ch.u_wagen.so[245]
+          31     3864  mux with constant input = and gate             dma_ch_agen.sv:462 ~3434[245]
+          42     3906  register input (enable mux)                    dma_ch_agen.sv:457 (internal)
+          38     3944  setup / output delay                          
+
+ #4  g_ch[1].u_ch.c_str_in (reg) -> g_ch[1].u_ch.u_wagen.s_nxt[245] (reg)   arrival 3,906 ps  required 2,962 ps  slack -944 ps   [89 gate levels, 28 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg g_ch[1].u_ch.c_str_in                                
+          74      271  mux2 select                                    dma_channel.sv:105 g_ch[1].u_ch.wsrc_avail[0]
+         140      411  alu 8b                                         dma_channel.sv:105 ~alu#31070[7]
+           7      417  complex gate (AOI/OAI)                         dma_channel.sv:860 (internal)
+         122      540  AND-tree x7 (re-balanced chain)                dma_channel.sv:105 g_ch[1].u_ch.wa_pop
+         139      679  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[1].u_ch.u_wagen.do_pop
+         114      793  mux2 select                                    dma_ch_agen.sv:474 g_ch[1].u_ch.u_wagen.si[122]
+         161      954  mux with constant input = or gate              dma_ch_agen.sv:148 ~7649y[0]
+         179     1133  alu 10b                                        dma_ch_agen.sv:152 ~alu#30891[9]
+         186     1319  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:260 ~7652[0]
+         179     1498  alu 10b                                        dma_ch_agen.sv:152 ~alu#30896[9]
+         186     1684  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 ~7657[0]
+         179     1863  alu 10b                                        dma_ch_agen.sv:152 ~alu#30901[9]
+         199     2062  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:263 g_ch[1].u_ch.u_wagen.lim_e[0
+          44     2106  alu 10b xor                                    dma_ch_agen.sv:288 ~alu#30915[0]
+         100     2206  complex gate (AOI/OAI)                         dma_ch_agen.sv:288 (internal)
+          68     2275  mux with constant input = or gate              dma_ch_agen.sv:288 ~7681y[0]
+         179     2454  alu 12b                                        dma_ch_agen.sv:156 ~alu#30937[11]
+          78     2532  mux2 select                                    dma_ch_agen.sv:156 ~7684y[0]
+         179     2711  alu 12b                                        dma_ch_agen.sv:156 ~alu#30932[11]
+          68     2779  mux2 select                                    dma_ch_agen.sv:156 ~7688y[0]
+          59     2838  mux2                                           dma_ch_agen.sv:289 ~7703[0]
+         158     2995  shr 9b by 3b (3 mux levels)                    dma_ch_agen.sv:331 ~7705y[0]
+          75     3070  pmux 2-way x1b (AND-OR)                        dma_ch_agen.sv:276 ~7710[0]
+         213     3283  alu 32b                                        dma_ch_agen.sv:352 ~7724y[16]
+         258     3541  logic_not x32                                  dma_ch_agen.sv:375 ~7734y
+         292     3833  priority-mux x5 (AND-OR restructured)          dma_ch_agen.sv:266 g_ch[1].u_ch.u_wagen.so[245]
+          31     3864  mux with constant input = and gate             dma_ch_agen.sv:462 ~7830[245]
+          42     3906  register input (enable mux)                    dma_ch_agen.sv:457 (internal)
+          38     3944  setup / output delay                          
+
+ #5  g_ch[0].u_ch.c_str_in (reg) -> g_ch[0].u_ch.u_awq.din[12] (reg)   arrival 3,371 ps  required 2,962 ps  slack -408 ps   [81 gate levels, 25 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg g_ch[0].u_ch.c_str_in                                
+          74      271  mux2 select                                    dma_channel.sv:105 g_ch[0].u_ch.wsrc_avail[0]
+         140      411  alu 8b                                         dma_channel.sv:105 ~alu#29540[7]
+           7      417  complex gate (AOI/OAI)                         dma_channel.sv:860 (internal)
+         122      540  AND-tree x7 (re-balanced chain)                dma_channel.sv:105 g_ch[0].u_ch.wa_pop
+         139      679  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[0].u_ch.u_wagen.do_pop
+         114      793  mux2 select                                    dma_ch_agen.sv:474 g_ch[0].u_ch.u_wagen.si[122]
+         161      954  mux with constant input = or gate              dma_ch_agen.sv:148 ~3253y[0]
+         179     1133  alu 10b                                        dma_ch_agen.sv:152 ~alu#29350[9]
+         186     1319  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:260 ~3256[0]
+         179     1498  alu 10b                                        dma_ch_agen.sv:152 ~alu#29355[9]
+         186     1684  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 ~3261[0]
+         179     1863  alu 10b                                        dma_ch_agen.sv:152 ~alu#29360[9]
+         199     2062  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:263 g_ch[0].u_ch.u_wagen.lim_e[0
+          44     2106  alu 10b xor                                    dma_ch_agen.sv:288 ~alu#29374[0]
+         100     2206  complex gate (AOI/OAI)                         dma_ch_agen.sv:288 (internal)
+          68     2275  mux with constant input = or gate              dma_ch_agen.sv:288 ~3285y[0]
+         179     2454  alu 12b                                        dma_ch_agen.sv:156 ~alu#29396[11]
+          78     2532  mux2 select                                    dma_ch_agen.sv:156 ~3288y[0]
+         179     2711  alu 12b                                        dma_ch_agen.sv:156 ~alu#29406[11]
+          65     2776  mux2 select                                    dma_ch_agen.sv:156 ~3300y[0]
+         272     3047  macc +3 addend(s) -> 11b                       dma_ch_agen.sv:298 ~3302y[8]
+         138     3185  alu 8b (const operand)                         dma_ch_agen.sv:298 ~3304y[6]
+          52     3238  mux2                                           dma_ch_agen.sv:289 ~3305[6]
+          62     3300  pmux 2-way x8b (AND-OR)                        dma_ch_agen.sv:276 ~3310[6]
+          71     3371  register input (enable mux) (sync reset)       dma_ch_agen.sv:494 (internal)
+          38     3408  setup / output delay                          
+
+ #6  g_ch[1].u_ch.c_str_in (reg) -> g_ch[1].u_ch.u_awq.din[12] (reg)   arrival 3,371 ps  required 2,962 ps  slack -408 ps   [81 gate levels, 25 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg g_ch[1].u_ch.c_str_in                                
+          74      271  mux2 select                                    dma_channel.sv:105 g_ch[1].u_ch.wsrc_avail[0]
+         140      411  alu 8b                                         dma_channel.sv:105 ~alu#31070[7]
+           7      417  complex gate (AOI/OAI)                         dma_channel.sv:860 (internal)
+         122      540  AND-tree x7 (re-balanced chain)                dma_channel.sv:105 g_ch[1].u_ch.wa_pop
+         139      679  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[1].u_ch.u_wagen.do_pop
+         114      793  mux2 select                                    dma_ch_agen.sv:474 g_ch[1].u_ch.u_wagen.si[122]
+         161      954  mux with constant input = or gate              dma_ch_agen.sv:148 ~7649y[0]
+         179     1133  alu 10b                                        dma_ch_agen.sv:152 ~alu#30891[9]
+         186     1319  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:260 ~7652[0]
+         179     1498  alu 10b                                        dma_ch_agen.sv:152 ~alu#30896[9]
+         186     1684  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 ~7657[0]
+         179     1863  alu 10b                                        dma_ch_agen.sv:152 ~alu#30901[9]
+         199     2062  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:263 g_ch[1].u_ch.u_wagen.lim_e[0
+          44     2106  alu 10b xor                                    dma_ch_agen.sv:288 ~alu#30915[0]
+         100     2206  complex gate (AOI/OAI)                         dma_ch_agen.sv:288 (internal)
+          68     2275  mux with constant input = or gate              dma_ch_agen.sv:288 ~7681y[0]
+         179     2454  alu 12b                                        dma_ch_agen.sv:156 ~alu#30937[11]
+          78     2532  mux2 select                                    dma_ch_agen.sv:156 ~7684y[0]
+         179     2711  alu 12b                                        dma_ch_agen.sv:156 ~alu#30947[11]
+          65     2776  mux2 select                                    dma_ch_agen.sv:156 ~7696y[0]
+         272     3047  macc +3 addend(s) -> 11b                       dma_ch_agen.sv:298 ~7698y[8]
+         138     3185  alu 8b (const operand)                         dma_ch_agen.sv:298 ~7700y[6]
+          52     3238  mux2                                           dma_ch_agen.sv:289 ~7701[6]
+          62     3300  pmux 2-way x8b (AND-OR)                        dma_ch_agen.sv:276 ~7706[6]
+          71     3371  register input (enable mux) (sync reset)       dma_ch_agen.sv:494 (internal)
+          38     3408  setup / output delay                          
+
+ #7  u_lpi.tgt[0] (reg) -> g_ch[0].u_ch.u_ragen.d_nelem[0] (reg)   arrival 3,163 ps  required 2,962 ps  slack -201 ps   [75 gate levels, 28 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         105      105  launch: reg u_lpi.tgt                                            
+          52      157  eq 4b                                          dma_lpi.sv:179     ~1044y
+           7      164  complex gate (AOI/OAI)                         dma_lpi.sv:179     (internal)
+          55      219  OR-tree x7 (re-balanced chain)                 dma_unit.sv:235    u_unit.s_pause_any
+          52      271  mux2                                           dma_unit.sv:241    c_pause[0]
+          70      342  OR-tree x3 (re-balanced chain)                 dma_channel.sv:390 g_ch[0].u_ch.pause_req
+          70      412  AND-tree x8 (re-balanced chain)                dma_channel.sv:393 g_ch[0].u_ch.run
+          40      452  AND-tree x2                                    dma_channel.sv:853 g_ch[0].u_ch.r_ok_run
+          70      522  AND-tree x6 (re-balanced chain)                dma_channel.sv:903 g_ch[0].u_ch.ra_pop
+         139      661  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[0].u_ch.u_ragen.do_pop
+          84      746  mux2 select                                    dma_ch_agen.sv:474 g_ch[0].u_ch.u_ragen.si[154]
+         164      910  mux with constant input = or gate              dma_ch_agen.sv:148 ~2667y[0]
+         179     1089  alu 10b                                        dma_ch_agen.sv:152 ~alu#28682[9]
+         186     1275  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:261 ~2674[0]
+         179     1454  alu 10b                                        dma_ch_agen.sv:152 ~alu#28687[9]
+         199     1653  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 g_ch[0].u_ch.u_ragen.lim_e[0
+          44     1697  alu 10b xor                                    dma_ch_agen.sv:288 ~alu#28701[0]
+         100     1798  complex gate (AOI/OAI)                         dma_ch_agen.sv:288 (internal)
+          68     1866  mux with constant input = or gate              dma_ch_agen.sv:288 ~2696y[0]
+         179     2045  alu 12b                                        dma_ch_agen.sv:156 ~alu#28723[11]
+          78     2123  mux2 select                                    dma_ch_agen.sv:156 ~2699y[0]
+         179     2302  alu 12b                                        dma_ch_agen.sv:156 ~alu#28733[11]
+         114     2416  mux2 select                                    dma_ch_agen.sv:156 ~2711y[1]
+         192     2607  alu 11b                                        dma_ch_agen.sv:304 ~2715y[8]
+         184     2791  alu 9b                                         dma_ch_agen.sv:306 ~2717y[8]
+          68     2860  priority-mux x5 (AND-OR restructured)          dma_ch_agen.sv:289 ~2766[8]
+         158     3017  shr 9b by 3b (3 mux levels)                    dma_ch_agen.sv:331 ~2770y[0]
+          75     3092  pmux 2-way x1b (AND-OR)                        dma_ch_agen.sv:276 ~2775[0]
+          71     3163  register input (enable mux) (sync reset)       dma_ch_agen.sv:494 (internal)
+          38     3201  setup / output delay                          
+
+ #8  u_lpi.tgt[0] (reg) -> g_ch[1].u_ch.u_ragen.d_nelem[0] (reg)   arrival 3,163 ps  required 2,962 ps  slack -201 ps   [75 gate levels, 28 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         105      105  launch: reg u_lpi.tgt                                            
+          52      157  eq 4b                                          dma_lpi.sv:179     ~1044y
+           7      164  complex gate (AOI/OAI)                         dma_lpi.sv:179     (internal)
+          55      219  OR-tree x7 (re-balanced chain)                 dma_unit.sv:235    u_unit.s_pause_any
+          52      271  mux2                                           dma_unit.sv:241    c_pause[1]
+          70      342  OR-tree x3 (re-balanced chain)                 dma_channel.sv:390 g_ch[1].u_ch.pause_req
+          70      412  AND-tree x8 (re-balanced chain)                dma_channel.sv:393 g_ch[1].u_ch.run
+          40      452  AND-tree x2                                    dma_channel.sv:853 g_ch[1].u_ch.r_ok_run
+          70      522  AND-tree x6 (re-balanced chain)                dma_channel.sv:903 g_ch[1].u_ch.ra_pop
+         139      661  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[1].u_ch.u_ragen.do_pop
+          84      746  mux2 select                                    dma_ch_agen.sv:419 g_ch[1].u_ch.u_ragen.si[154]
+         164      910  mux with constant input = or gate              dma_ch_agen.sv:148 ~7063y[0]
+         179     1089  alu 10b                                        dma_ch_agen.sv:152 ~alu#30223[9]
+         186     1275  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:261 ~7070[0]
+         179     1454  alu 10b                                        dma_ch_agen.sv:152 ~alu#30228[9]
+         199     1653  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 g_ch[1].u_ch.u_ragen.lim_e[0
+          44     1697  alu 10b xor                                    dma_ch_agen.sv:288 ~alu#30242[0]
+         100     1798  complex gate (AOI/OAI)                         dma_ch_agen.sv:288 (internal)
+          68     1866  mux with constant input = or gate              dma_ch_agen.sv:288 ~7092y[0]
+         179     2045  alu 12b                                        dma_ch_agen.sv:156 ~alu#30264[11]
+          78     2123  mux2 select                                    dma_ch_agen.sv:156 ~7095y[0]
+         179     2302  alu 12b                                        dma_ch_agen.sv:156 ~alu#30274[11]
+         114     2416  mux2 select                                    dma_ch_agen.sv:156 ~7107y[1]
+         192     2607  alu 11b                                        dma_ch_agen.sv:304 ~7111y[8]
+         184     2791  alu 9b                                         dma_ch_agen.sv:306 ~7113y[8]
+          68     2860  priority-mux x5 (AND-OR restructured)          dma_ch_agen.sv:289 ~7162[8]
+         158     3017  shr 9b by 3b (3 mux levels)                    dma_ch_agen.sv:331 ~7166y[0]
+          75     3092  pmux 2-way x1b (AND-OR)                        dma_ch_agen.sv:276 ~7171[0]
+          71     3163  register input (enable mux) (sync reset)       dma_ch_agen.sv:494 (internal)
+          38     3201  setup / output delay                          
+
+ #9  u_lpi.tgt[0] (reg) -> g_ch[0].u_ch.u_ragen.d_len[6] (reg)   arrival 3,156 ps  required 2,962 ps  slack -194 ps   [74 gate levels, 29 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         105      105  launch: reg u_lpi.tgt                                            
+          52      157  eq 4b                                          dma_lpi.sv:179     ~1044y
+           7      164  complex gate (AOI/OAI)                         dma_lpi.sv:179     (internal)
+          55      219  OR-tree x7 (re-balanced chain)                 dma_unit.sv:235    u_unit.s_pause_any
+          52      271  mux2                                           dma_unit.sv:241    c_pause[0]
+          70      342  OR-tree x3 (re-balanced chain)                 dma_channel.sv:390 g_ch[0].u_ch.pause_req
+          70      412  AND-tree x8 (re-balanced chain)                dma_channel.sv:393 g_ch[0].u_ch.run
+          40      452  AND-tree x2                                    dma_channel.sv:853 g_ch[0].u_ch.r_ok_run
+          70      522  AND-tree x6 (re-balanced chain)                dma_channel.sv:903 g_ch[0].u_ch.ra_pop
+         139      661  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[0].u_ch.u_ragen.do_pop
+          84      746  mux2 select                                    dma_ch_agen.sv:474 g_ch[0].u_ch.u_ragen.si[154]
+         164      910  mux with constant input = or gate              dma_ch_agen.sv:148 ~2667y[0]
+         179     1089  alu 10b                                        dma_ch_agen.sv:152 ~alu#28682[9]
+         186     1275  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:261 ~2674[0]
+         179     1454  alu 10b                                        dma_ch_agen.sv:152 ~alu#28687[9]
+         199     1653  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 g_ch[0].u_ch.u_ragen.lim_e[0
+          44     1697  alu 10b xor                                    dma_ch_agen.sv:288 ~alu#28701[0]
+         100     1798  complex gate (AOI/OAI)                         dma_ch_agen.sv:288 (internal)
+          68     1866  mux with constant input = or gate              dma_ch_agen.sv:288 ~2696y[0]
+         179     2045  alu 12b                                        dma_ch_agen.sv:156 ~alu#28723[11]
+          78     2123  mux2 select                                    dma_ch_agen.sv:156 ~2699y[0]
+         179     2302  alu 12b                                        dma_ch_agen.sv:156 ~alu#28733[11]
+         114     2416  mux2 select                                    dma_ch_agen.sv:156 ~2711y[1]
+         179     2595  alu 12b                                        dma_ch_agen.sv:156 ~alu#28751[11]
+          68     2663  mux2 select                                    dma_ch_agen.sv:156 ~2721y[0]
+         161     2824  shr 12b by 3b (3 mux levels)                   dma_ch_agen.sv:314 ~2722y[0]
+         138     2962  alu 8b (const operand)                         dma_ch_agen.sv:314 ~2723y[6]
+          62     3023  priority-mux x5 (AND-OR restructured)          dma_ch_agen.sv:289 ~2764[6]
+          62     3085  pmux 2-way x8b (AND-OR)                        dma_ch_agen.sv:276 ~2771[6]
+          71     3156  register input (enable mux) (sync reset)       dma_ch_agen.sv:494 (internal)
+          38     3194  setup / output delay                          
+
+ #10  u_lpi.tgt[0] (reg) -> g_ch[1].u_ch.u_ragen.d_len[6] (reg)   arrival 3,156 ps  required 2,962 ps  slack -194 ps   [74 gate levels, 29 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         105      105  launch: reg u_lpi.tgt                                            
+          52      157  eq 4b                                          dma_lpi.sv:179     ~1044y
+           7      164  complex gate (AOI/OAI)                         dma_lpi.sv:179     (internal)
+          55      219  OR-tree x7 (re-balanced chain)                 dma_unit.sv:235    u_unit.s_pause_any
+          52      271  mux2                                           dma_unit.sv:241    c_pause[1]
+          70      342  OR-tree x3 (re-balanced chain)                 dma_channel.sv:390 g_ch[1].u_ch.pause_req
+          70      412  AND-tree x8 (re-balanced chain)                dma_channel.sv:393 g_ch[1].u_ch.run
+          40      452  AND-tree x2                                    dma_channel.sv:853 g_ch[1].u_ch.r_ok_run
+          70      522  AND-tree x6 (re-balanced chain)                dma_channel.sv:903 g_ch[1].u_ch.ra_pop
+         139      661  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[1].u_ch.u_ragen.do_pop
+          84      746  mux2 select                                    dma_ch_agen.sv:419 g_ch[1].u_ch.u_ragen.si[154]
+         164      910  mux with constant input = or gate              dma_ch_agen.sv:148 ~7063y[0]
+         179     1089  alu 10b                                        dma_ch_agen.sv:152 ~alu#30223[9]
+         186     1275  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:261 ~7070[0]
+         179     1454  alu 10b                                        dma_ch_agen.sv:152 ~alu#30228[9]
+         199     1653  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 g_ch[1].u_ch.u_ragen.lim_e[0
+          44     1697  alu 10b xor                                    dma_ch_agen.sv:288 ~alu#30242[0]
+         100     1798  complex gate (AOI/OAI)                         dma_ch_agen.sv:288 (internal)
+          68     1866  mux with constant input = or gate              dma_ch_agen.sv:288 ~7092y[0]
+         179     2045  alu 12b                                        dma_ch_agen.sv:156 ~alu#30264[11]
+          78     2123  mux2 select                                    dma_ch_agen.sv:156 ~7095y[0]
+         179     2302  alu 12b                                        dma_ch_agen.sv:156 ~alu#30274[11]
+         114     2416  mux2 select                                    dma_ch_agen.sv:156 ~7107y[1]
+         179     2595  alu 12b                                        dma_ch_agen.sv:156 ~alu#30292[11]
+          68     2663  mux2 select                                    dma_ch_agen.sv:156 ~7117y[0]
+         161     2824  shr 12b by 3b (3 mux levels)                   dma_ch_agen.sv:314 ~7118y[0]
+         138     2962  alu 8b (const operand)                         dma_ch_agen.sv:314 ~7119y[6]
+          62     3023  priority-mux x5 (AND-OR restructured)          dma_ch_agen.sv:289 ~7160[6]
+          62     3085  pmux 2-way x8b (AND-OR)                        dma_ch_agen.sv:276 ~7167[6]
+          71     3156  register input (enable mux) (sync reset)       dma_ch_agen.sv:494 (internal)
+          38     3194  setup / output delay                          
+
+ #11  g_ch[0].u_ch.c_str_in (reg) -> g_ch[0].u_ch.u_wagen.d_nelem[0] (reg)   arrival 3,141 ps  required 2,962 ps  slack -179 ps   [71 gate levels, 24 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg g_ch[0].u_ch.c_str_in                                
+          74      271  mux2 select                                    dma_channel.sv:105 g_ch[0].u_ch.wsrc_avail[0]
+         140      411  alu 8b                                         dma_channel.sv:105 ~alu#29540[7]
+           7      417  complex gate (AOI/OAI)                         dma_channel.sv:860 (internal)
+         122      540  AND-tree x7 (re-balanced chain)                dma_channel.sv:105 g_ch[0].u_ch.wa_pop
+         139      679  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[0].u_ch.u_wagen.do_pop
+         114      793  mux2 select                                    dma_ch_agen.sv:474 g_ch[0].u_ch.u_wagen.si[122]
+         161      954  mux with constant input = or gate              dma_ch_agen.sv:148 ~3253y[0]
+         179     1133  alu 10b                                        dma_ch_agen.sv:152 ~alu#29350[9]
+         186     1319  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:260 ~3256[0]
+         179     1498  alu 10b                                        dma_ch_agen.sv:152 ~alu#29355[9]
+         186     1684  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 ~3261[0]
+         179     1863  alu 10b                                        dma_ch_agen.sv:152 ~alu#29360[9]
+         199     2062  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:263 g_ch[0].u_ch.u_wagen.lim_e[0
+          44     2106  alu 10b xor                                    dma_ch_agen.sv:288 ~alu#29374[0]
+         100     2206  complex gate (AOI/OAI)                         dma_ch_agen.sv:288 (internal)
+          68     2275  mux with constant input = or gate              dma_ch_agen.sv:288 ~3285y[0]
+         179     2454  alu 12b                                        dma_ch_agen.sv:156 ~alu#29396[11]
+          78     2532  mux2 select                                    dma_ch_agen.sv:156 ~3288y[0]
+         179     2711  alu 12b                                        dma_ch_agen.sv:156 ~alu#29391[11]
+          68     2779  mux2 select                                    dma_ch_agen.sv:156 ~3292y[2]
+          59     2838  mux2                                           dma_ch_agen.sv:289 ~3307[2]
+         158     2995  shr 9b by 3b (3 mux levels)                    dma_ch_agen.sv:331 ~3309y[0]
+          75     3070  pmux 2-way x1b (AND-OR)                        dma_ch_agen.sv:276 ~3314[0]
+          71     3141  register input (enable mux) (sync reset)       dma_ch_agen.sv:494 (internal)
+          38     3179  setup / output delay                          
+
+ #12  g_ch[1].u_ch.c_str_in (reg) -> g_ch[1].u_ch.u_wagen.d_nelem[0] (reg)   arrival 3,141 ps  required 2,962 ps  slack -179 ps   [71 gate levels, 24 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg g_ch[1].u_ch.c_str_in                                
+          74      271  mux2 select                                    dma_channel.sv:105 g_ch[1].u_ch.wsrc_avail[0]
+         140      411  alu 8b                                         dma_channel.sv:105 ~alu#31070[7]
+           7      417  complex gate (AOI/OAI)                         dma_channel.sv:860 (internal)
+         122      540  AND-tree x7 (re-balanced chain)                dma_channel.sv:105 g_ch[1].u_ch.wa_pop
+         139      679  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[1].u_ch.u_wagen.do_pop
+         114      793  mux2 select                                    dma_ch_agen.sv:474 g_ch[1].u_ch.u_wagen.si[122]
+         161      954  mux with constant input = or gate              dma_ch_agen.sv:148 ~7649y[0]
+         179     1133  alu 10b                                        dma_ch_agen.sv:152 ~alu#30891[9]
+         186     1319  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:260 ~7652[0]
+         179     1498  alu 10b                                        dma_ch_agen.sv:152 ~alu#30896[9]
+         186     1684  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 ~7657[0]
+         179     1863  alu 10b                                        dma_ch_agen.sv:152 ~alu#30901[9]
+         199     2062  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:263 g_ch[1].u_ch.u_wagen.lim_e[0
+          44     2106  alu 10b xor                                    dma_ch_agen.sv:288 ~alu#30915[0]
+         100     2206  complex gate (AOI/OAI)                         dma_ch_agen.sv:288 (internal)
+          68     2275  mux with constant input = or gate              dma_ch_agen.sv:288 ~7681y[0]
+         179     2454  alu 12b                                        dma_ch_agen.sv:156 ~alu#30937[11]
+          78     2532  mux2 select                                    dma_ch_agen.sv:156 ~7684y[0]
+         179     2711  alu 12b                                        dma_ch_agen.sv:156 ~alu#30932[11]
+          68     2779  mux2 select                                    dma_ch_agen.sv:156 ~7688y[0]
+          59     2838  mux2                                           dma_ch_agen.sv:289 ~7703[0]
+         158     2995  shr 9b by 3b (3 mux levels)                    dma_ch_agen.sv:331 ~7705y[0]
+          75     3070  pmux 2-way x1b (AND-OR)                        dma_ch_agen.sv:276 ~7710[0]
+          71     3141  register input (enable mux) (sync reset)       dma_ch_agen.sv:494 (internal)
+          38     3179  setup / output delay                          
+
+ #13  g_ch[0].u_ch.c_str_in (reg) -> g_ch[0].u_ch.u_wagen.d_nb[0] (reg)   arrival 3,057 ps  required 2,962 ps  slack -95 ps   [69 gate levels, 22 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg g_ch[0].u_ch.c_str_in                                
+          74      271  mux2 select                                    dma_channel.sv:105 g_ch[0].u_ch.wsrc_avail[0]
+         140      411  alu 8b                                         dma_channel.sv:105 ~alu#29540[7]
+           7      417  complex gate (AOI/OAI)                         dma_channel.sv:860 (internal)
+         122      540  AND-tree x7 (re-balanced chain)                dma_channel.sv:105 g_ch[0].u_ch.wa_pop
+         139      679  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[0].u_ch.u_wagen.do_pop
+         114      793  mux2 select                                    dma_ch_agen.sv:474 g_ch[0].u_ch.u_wagen.si[122]
+         161      954  mux with constant input = or gate              dma_ch_agen.sv:148 ~3253y[0]
+         179     1133  alu 10b                                        dma_ch_agen.sv:152 ~alu#29350[9]
+         186     1319  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:260 ~3256[0]
+         179     1498  alu 10b                                        dma_ch_agen.sv:152 ~alu#29355[9]
+         186     1684  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 ~3261[0]
+         179     1863  alu 10b                                        dma_ch_agen.sv:152 ~alu#29360[9]
+         199     2062  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:263 g_ch[0].u_ch.u_wagen.lim_e[0
+         179     2241  alu 10b                                        dma_ch_agen.sv:152 ~alu#29365[9]
+          68     2309  mux2 select                                    dma_ch_agen.sv:152 ~3274y[0]
+         179     2488  alu 10b                                        dma_ch_agen.sv:152 ~alu#29370[9]
+          65     2553  mux2 select                                    dma_ch_agen.sv:152 ~3277y[0]
+         163     2716  logic_not x10                                  dma_ch_agen.sv:280 ~3278y
+          44     2760  mux with constant input = and gate             dma_ch_agen.sv:280 ~3279[2]
+         158     2917  shl 10b by 3b (3 mux levels)                   dma_ch_agen.sv:282 ~3280y[0]
+          68     2986  pmux 2-way x9b (AND-OR)                        dma_ch_agen.sv:276 ~3313[0]
+          71     3057  register input (enable mux) (sync reset)       dma_ch_agen.sv:494 (internal)
+          38     3095  setup / output delay                          
+
+ #14  g_ch[1].u_ch.c_str_in (reg) -> g_ch[1].u_ch.u_wagen.d_nb[0] (reg)   arrival 3,057 ps  required 2,962 ps  slack -95 ps   [69 gate levels, 22 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg g_ch[1].u_ch.c_str_in                                
+          74      271  mux2 select                                    dma_channel.sv:105 g_ch[1].u_ch.wsrc_avail[0]
+         140      411  alu 8b                                         dma_channel.sv:105 ~alu#31070[7]
+           7      417  complex gate (AOI/OAI)                         dma_channel.sv:860 (internal)
+         122      540  AND-tree x7 (re-balanced chain)                dma_channel.sv:105 g_ch[1].u_ch.wa_pop
+         139      679  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[1].u_ch.u_wagen.do_pop
+         114      793  mux2 select                                    dma_ch_agen.sv:474 g_ch[1].u_ch.u_wagen.si[122]
+         161      954  mux with constant input = or gate              dma_ch_agen.sv:148 ~7649y[0]
+         179     1133  alu 10b                                        dma_ch_agen.sv:152 ~alu#30891[9]
+         186     1319  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:260 ~7652[0]
+         179     1498  alu 10b                                        dma_ch_agen.sv:152 ~alu#30896[9]
+         186     1684  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 ~7657[0]
+         179     1863  alu 10b                                        dma_ch_agen.sv:152 ~alu#30901[9]
+         199     2062  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:263 g_ch[1].u_ch.u_wagen.lim_e[0
+         179     2241  alu 10b                                        dma_ch_agen.sv:152 ~alu#30906[9]
+          68     2309  mux2 select                                    dma_ch_agen.sv:152 ~7670y[0]
+         179     2488  alu 10b                                        dma_ch_agen.sv:152 ~alu#30911[9]
+          65     2553  mux2 select                                    dma_ch_agen.sv:152 ~7673y[0]
+         163     2716  logic_not x10                                  dma_ch_agen.sv:280 ~7674y
+          44     2760  mux with constant input = or gate              dma_ch_agen.sv:280 ~7675[0]
+         158     2917  shl 10b by 3b (3 mux levels)                   dma_ch_agen.sv:282 ~7676y[0]
+          68     2986  pmux 2-way x9b (AND-OR)                        dma_ch_agen.sv:276 ~7709[0]
+          71     3057  register input (enable mux) (sync reset)       dma_ch_agen.sv:494 (internal)
+          38     3095  setup / output delay                          
+
+ #15  u_lpi.tgt[0] (reg) -> g_ch[0].u_ch.u_ragen.d_nb[8] (reg)   arrival 2,999 ps  required 2,962 ps  slack -37 ps   [72 gate levels, 27 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         105      105  launch: reg u_lpi.tgt                                            
+          52      157  eq 4b                                          dma_lpi.sv:179     ~1044y
+           7      164  complex gate (AOI/OAI)                         dma_lpi.sv:179     (internal)
+          55      219  OR-tree x7 (re-balanced chain)                 dma_unit.sv:235    u_unit.s_pause_any
+          52      271  mux2                                           dma_unit.sv:241    c_pause[0]
+          70      342  OR-tree x3 (re-balanced chain)                 dma_channel.sv:390 g_ch[0].u_ch.pause_req
+          70      412  AND-tree x8 (re-balanced chain)                dma_channel.sv:393 g_ch[0].u_ch.run
+          40      452  AND-tree x2                                    dma_channel.sv:853 g_ch[0].u_ch.r_ok_run
+          70      522  AND-tree x6 (re-balanced chain)                dma_channel.sv:903 g_ch[0].u_ch.ra_pop
+         139      661  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[0].u_ch.u_ragen.do_pop
+          84      746  mux2 select                                    dma_ch_agen.sv:474 g_ch[0].u_ch.u_ragen.si[154]
+         164      910  mux with constant input = or gate              dma_ch_agen.sv:148 ~2667y[0]
+         179     1089  alu 10b                                        dma_ch_agen.sv:152 ~alu#28682[9]
+         186     1275  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:261 ~2674[0]
+         179     1454  alu 10b                                        dma_ch_agen.sv:152 ~alu#28687[9]
+         199     1653  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 g_ch[0].u_ch.u_ragen.lim_e[0
+          44     1697  alu 10b xor                                    dma_ch_agen.sv:288 ~alu#28701[0]
+         100     1798  complex gate (AOI/OAI)                         dma_ch_agen.sv:288 (internal)
+          68     1866  mux with constant input = or gate              dma_ch_agen.sv:288 ~2696y[0]
+         179     2045  alu 12b                                        dma_ch_agen.sv:156 ~alu#28723[11]
+          78     2123  mux2 select                                    dma_ch_agen.sv:156 ~2699y[0]
+         179     2302  alu 12b                                        dma_ch_agen.sv:156 ~alu#28733[11]
+         114     2416  mux2 select                                    dma_ch_agen.sv:156 ~2711y[1]
+         192     2607  alu 11b                                        dma_ch_agen.sv:304 ~2715y[8]
+         184     2791  alu 9b                                         dma_ch_agen.sv:306 ~2717y[8]
+          68     2860  priority-mux x5 (AND-OR restructured)          dma_ch_agen.sv:289 ~2766[8]
+          68     2928  pmux 2-way x9b (AND-OR)                        dma_ch_agen.sv:276 ~2774[8]
+          71     2999  register input (enable mux) (sync reset)       dma_ch_agen.sv:494 (internal)
+          38     3037  setup / output delay                          
+
+ #16  u_lpi.tgt[0] (reg) -> g_ch[1].u_ch.u_ragen.d_nb[8] (reg)   arrival 2,999 ps  required 2,962 ps  slack -37 ps   [72 gate levels, 27 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         105      105  launch: reg u_lpi.tgt                                            
+          52      157  eq 4b                                          dma_lpi.sv:179     ~1044y
+           7      164  complex gate (AOI/OAI)                         dma_lpi.sv:179     (internal)
+          55      219  OR-tree x7 (re-balanced chain)                 dma_unit.sv:235    u_unit.s_pause_any
+          52      271  mux2                                           dma_unit.sv:241    c_pause[1]
+          70      342  OR-tree x3 (re-balanced chain)                 dma_channel.sv:390 g_ch[1].u_ch.pause_req
+          70      412  AND-tree x8 (re-balanced chain)                dma_channel.sv:393 g_ch[1].u_ch.run
+          40      452  AND-tree x2                                    dma_channel.sv:853 g_ch[1].u_ch.r_ok_run
+          70      522  AND-tree x6 (re-balanced chain)                dma_channel.sv:903 g_ch[1].u_ch.ra_pop
+         139      661  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[1].u_ch.u_ragen.do_pop
+          84      746  mux2 select                                    dma_ch_agen.sv:419 g_ch[1].u_ch.u_ragen.si[154]
+         164      910  mux with constant input = or gate              dma_ch_agen.sv:148 ~7063y[0]
+         179     1089  alu 10b                                        dma_ch_agen.sv:152 ~alu#30223[9]
+         186     1275  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:261 ~7070[0]
+         179     1454  alu 10b                                        dma_ch_agen.sv:152 ~alu#30228[9]
+         199     1653  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 g_ch[1].u_ch.u_ragen.lim_e[0
+          44     1697  alu 10b xor                                    dma_ch_agen.sv:288 ~alu#30242[0]
+         100     1798  complex gate (AOI/OAI)                         dma_ch_agen.sv:288 (internal)
+          68     1866  mux with constant input = or gate              dma_ch_agen.sv:288 ~7092y[0]
+         179     2045  alu 12b                                        dma_ch_agen.sv:156 ~alu#30264[11]
+          78     2123  mux2 select                                    dma_ch_agen.sv:156 ~7095y[0]
+         179     2302  alu 12b                                        dma_ch_agen.sv:156 ~alu#30274[11]
+         114     2416  mux2 select                                    dma_ch_agen.sv:156 ~7107y[1]
+         192     2607  alu 11b                                        dma_ch_agen.sv:304 ~7111y[8]
+         184     2791  alu 9b                                         dma_ch_agen.sv:306 ~7113y[8]
+          68     2860  priority-mux x5 (AND-OR restructured)          dma_ch_agen.sv:289 ~7162[8]
+          68     2928  pmux 2-way x9b (AND-OR)                        dma_ch_agen.sv:276 ~7170[8]
+          71     2999  register input (enable mux) (sync reset)       dma_ch_agen.sv:494 (internal)
+          38     3037  setup / output delay                          
+
+ #17  u_lpi.tgt[0] (reg) -> g_ch[0].u_ch.u_ragen.d_size[0] (reg)   arrival 2,813 ps  required 2,962 ps  slack +149 ps   [66 gate levels, 28 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         105      105  launch: reg u_lpi.tgt                                            
+          52      157  eq 4b                                          dma_lpi.sv:179     ~1044y
+           7      164  complex gate (AOI/OAI)                         dma_lpi.sv:179     (internal)
+          55      219  OR-tree x7 (re-balanced chain)                 dma_unit.sv:235    u_unit.s_pause_any
+          52      271  mux2                                           dma_unit.sv:241    c_pause[0]
+          70      342  OR-tree x3 (re-balanced chain)                 dma_channel.sv:390 g_ch[0].u_ch.pause_req
+          70      412  AND-tree x8 (re-balanced chain)                dma_channel.sv:393 g_ch[0].u_ch.run
+          40      452  AND-tree x2                                    dma_channel.sv:853 g_ch[0].u_ch.r_ok_run
+          70      522  AND-tree x6 (re-balanced chain)                dma_channel.sv:903 g_ch[0].u_ch.ra_pop
+         139      661  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[0].u_ch.u_ragen.do_pop
+          84      746  mux2 select                                    dma_ch_agen.sv:474 g_ch[0].u_ch.u_ragen.si[154]
+         164      910  mux with constant input = or gate              dma_ch_agen.sv:148 ~2667y[0]
+         179     1089  alu 10b                                        dma_ch_agen.sv:152 ~alu#28682[9]
+         186     1275  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:261 ~2674[0]
+         179     1454  alu 10b                                        dma_ch_agen.sv:152 ~alu#28687[9]
+         199     1653  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 g_ch[0].u_ch.u_ragen.lim_e[0
+          44     1697  alu 10b xor                                    dma_ch_agen.sv:288 ~alu#28701[0]
+         100     1798  complex gate (AOI/OAI)                         dma_ch_agen.sv:288 (internal)
+          68     1866  mux with constant input = or gate              dma_ch_agen.sv:288 ~2696y[0]
+         179     2045  alu 12b                                        dma_ch_agen.sv:156 ~alu#28723[11]
+          78     2123  mux2 select                                    dma_ch_agen.sv:156 ~2699y[0]
+         179     2302  alu 12b                                        dma_ch_agen.sv:156 ~alu#28733[11]
+         114     2416  mux2 select                                    dma_ch_agen.sv:156 ~2711y[1]
+          44     2460  alu 12b xor                                    dma_ch_agen.sv:302 ~alu#28737[1]
+         104     2564  complex gate (AOI/OAI)                         dma_ch_agen.sv:302 (internal)
+           7     2571  complex gate (AOI/OAI)                                            (internal)
+          70     2641  reduce_or x2                                                      ~2714y
+         130     2771  priority-mux x7 (AND-OR restructured)          dma_ch_agen.sv:266 g_ch[0].u_ch.u_ragen.n_size[
+          42     2813  register input (enable mux)                    dma_ch_agen.sv:494 (internal)
+          38     2851  setup / output delay                          
+
+ #18  u_lpi.tgt[0] (reg) -> g_ch[1].u_ch.u_ragen.d_size[0] (reg)   arrival 2,813 ps  required 2,962 ps  slack +149 ps   [66 gate levels, 28 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         105      105  launch: reg u_lpi.tgt                                            
+          52      157  eq 4b                                          dma_lpi.sv:179     ~1044y
+           7      164  complex gate (AOI/OAI)                         dma_lpi.sv:179     (internal)
+          55      219  OR-tree x7 (re-balanced chain)                 dma_unit.sv:235    u_unit.s_pause_any
+          52      271  mux2                                           dma_unit.sv:241    c_pause[1]
+          70      342  OR-tree x3 (re-balanced chain)                 dma_channel.sv:390 g_ch[1].u_ch.pause_req
+          70      412  AND-tree x8 (re-balanced chain)                dma_channel.sv:393 g_ch[1].u_ch.run
+          40      452  AND-tree x2                                    dma_channel.sv:853 g_ch[1].u_ch.r_ok_run
+          70      522  AND-tree x6 (re-balanced chain)                dma_channel.sv:903 g_ch[1].u_ch.ra_pop
+         139      661  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[1].u_ch.u_ragen.do_pop
+          84      746  mux2 select                                    dma_ch_agen.sv:419 g_ch[1].u_ch.u_ragen.si[154]
+         164      910  mux with constant input = or gate              dma_ch_agen.sv:148 ~7063y[0]
+         179     1089  alu 10b                                        dma_ch_agen.sv:152 ~alu#30223[9]
+         186     1275  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:261 ~7070[0]
+         179     1454  alu 10b                                        dma_ch_agen.sv:152 ~alu#30228[9]
+         199     1653  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 g_ch[1].u_ch.u_ragen.lim_e[0
+          44     1697  alu 10b xor                                    dma_ch_agen.sv:288 ~alu#30242[0]
+         100     1798  complex gate (AOI/OAI)                         dma_ch_agen.sv:288 (internal)
+          68     1866  mux with constant input = or gate              dma_ch_agen.sv:288 ~7092y[0]
+         179     2045  alu 12b                                        dma_ch_agen.sv:156 ~alu#30264[11]
+          78     2123  mux2 select                                    dma_ch_agen.sv:156 ~7095y[0]
+         179     2302  alu 12b                                        dma_ch_agen.sv:156 ~alu#30274[11]
+         114     2416  mux2 select                                    dma_ch_agen.sv:156 ~7107y[1]
+          44     2460  alu 12b xor                                    dma_ch_agen.sv:302 ~alu#30278[1]
+         104     2564  complex gate (AOI/OAI)                         dma_ch_agen.sv:302 (internal)
+           7     2571  complex gate (AOI/OAI)                                            (internal)
+          70     2641  reduce_or x2                                                      ~7110y
+         130     2771  priority-mux x7 (AND-OR restructured)          dma_ch_agen.sv:266 g_ch[1].u_ch.u_ragen.n_size[
+          42     2813  register input (enable mux)                    dma_ch_agen.sv:494 (internal)
+          38     2851  setup / output delay                          
+
+ #19  g_ch[0].u_ch.c_str_in (reg) -> g_ch[0].u_ch.u_weng.u_q.din[11] (reg)   arrival 2,503 ps  required 2,962 ps  slack +459 ps   [51 gate levels, 17 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg g_ch[0].u_ch.c_str_in                                
+          74      271  mux2 select                                    dma_channel.sv:105 g_ch[0].u_ch.wsrc_avail[0]
+         140      411  alu 8b                                         dma_channel.sv:105 ~alu#29540[7]
+           7      417  complex gate (AOI/OAI)                         dma_channel.sv:860 (internal)
+         122      540  AND-tree x7 (re-balanced chain)                dma_channel.sv:105 g_ch[0].u_ch.wa_pop
+         139      679  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[0].u_ch.u_wagen.do_pop
+         114      793  mux2 select                                    dma_ch_agen.sv:474 g_ch[0].u_ch.u_wagen.si[122]
+         161      954  mux with constant input = or gate              dma_ch_agen.sv:148 ~3253y[0]
+         179     1133  alu 10b                                        dma_ch_agen.sv:152 ~alu#29350[9]
+         186     1319  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:260 ~3256[0]
+         179     1498  alu 10b                                        dma_ch_agen.sv:152 ~alu#29355[9]
+         186     1684  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 ~3261[0]
+         179     1863  alu 10b                                        dma_ch_agen.sv:152 ~alu#29360[9]
+         199     2062  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:263 g_ch[0].u_ch.u_wagen.lim_e[0
+          85     2146  complex gate (AOI/OAI)                         dma_ch_agen.sv:266 (internal)
+         174     2320  AND-tree x3 (re-balanced chain)                dma_ch_agen.sv:266 g_ch[0].u_ch.u_wagen.n_ok
+         105     2425  AND-tree x2                                    dma_ch_agen.sv:495 ~3437y
+          78     2503  register enable                                dma_ch_agen.sv:494 (internal)
+          38     2541  setup / output delay                          
+
+ #20  g_ch[0].u_ch.c_str_in (reg) -> g_ch[0].u_ch.u_wagen.d_fill (reg)   arrival 2,503 ps  required 2,962 ps  slack +459 ps   [51 gate levels, 17 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg g_ch[0].u_ch.c_str_in                                
+          74      271  mux2 select                                    dma_channel.sv:105 g_ch[0].u_ch.wsrc_avail[0]
+         140      411  alu 8b                                         dma_channel.sv:105 ~alu#29540[7]
+           7      417  complex gate (AOI/OAI)                         dma_channel.sv:860 (internal)
+         122      540  AND-tree x7 (re-balanced chain)                dma_channel.sv:105 g_ch[0].u_ch.wa_pop
+         139      679  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[0].u_ch.u_wagen.do_pop
+         114      793  mux2 select                                    dma_ch_agen.sv:474 g_ch[0].u_ch.u_wagen.si[122]
+         161      954  mux with constant input = or gate              dma_ch_agen.sv:148 ~3253y[0]
+         179     1133  alu 10b                                        dma_ch_agen.sv:152 ~alu#29350[9]
+         186     1319  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:260 ~3256[0]
+         179     1498  alu 10b                                        dma_ch_agen.sv:152 ~alu#29355[9]
+         186     1684  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 ~3261[0]
+         179     1863  alu 10b                                        dma_ch_agen.sv:152 ~alu#29360[9]
+         199     2062  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:263 g_ch[0].u_ch.u_wagen.lim_e[0
+          85     2146  complex gate (AOI/OAI)                         dma_ch_agen.sv:266 (internal)
+         174     2320  AND-tree x3 (re-balanced chain)                dma_ch_agen.sv:266 g_ch[0].u_ch.u_wagen.n_ok
+         105     2425  AND-tree x2                                    dma_ch_agen.sv:495 ~3437y
+          78     2503  register enable                                dma_ch_agen.sv:494 (internal)
+          38     2541  setup / output delay                          
+
+ #21  g_ch[1].u_ch.c_str_in (reg) -> g_ch[1].u_ch.u_weng.u_q.din[11] (reg)   arrival 2,503 ps  required 2,962 ps  slack +459 ps   [51 gate levels, 17 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg g_ch[1].u_ch.c_str_in                                
+          74      271  mux2 select                                    dma_channel.sv:105 g_ch[1].u_ch.wsrc_avail[0]
+         140      411  alu 8b                                         dma_channel.sv:105 ~alu#31070[7]
+           7      417  complex gate (AOI/OAI)                         dma_channel.sv:860 (internal)
+         122      540  AND-tree x7 (re-balanced chain)                dma_channel.sv:105 g_ch[1].u_ch.wa_pop
+         139      679  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[1].u_ch.u_wagen.do_pop
+         114      793  mux2 select                                    dma_ch_agen.sv:474 g_ch[1].u_ch.u_wagen.si[122]
+         161      954  mux with constant input = or gate              dma_ch_agen.sv:148 ~7649y[0]
+         179     1133  alu 10b                                        dma_ch_agen.sv:152 ~alu#30891[9]
+         186     1319  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:260 ~7652[0]
+         179     1498  alu 10b                                        dma_ch_agen.sv:152 ~alu#30896[9]
+         186     1684  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 ~7657[0]
+         179     1863  alu 10b                                        dma_ch_agen.sv:152 ~alu#30901[9]
+         199     2062  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:263 g_ch[1].u_ch.u_wagen.lim_e[0
+          85     2146  complex gate (AOI/OAI)                         dma_ch_agen.sv:266 (internal)
+         174     2320  AND-tree x3 (re-balanced chain)                dma_ch_agen.sv:266 g_ch[1].u_ch.u_wagen.n_ok
+         105     2425  AND-tree x2                                    dma_ch_agen.sv:495 ~7833y
+          78     2503  register enable                                dma_ch_agen.sv:494 (internal)
+          38     2541  setup / output delay                          
+
+ #22  g_ch[1].u_ch.c_str_in (reg) -> g_ch[1].u_ch.u_wagen.d_fill (reg)   arrival 2,503 ps  required 2,962 ps  slack +459 ps   [51 gate levels, 17 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg g_ch[1].u_ch.c_str_in                                
+          74      271  mux2 select                                    dma_channel.sv:105 g_ch[1].u_ch.wsrc_avail[0]
+         140      411  alu 8b                                         dma_channel.sv:105 ~alu#31070[7]
+           7      417  complex gate (AOI/OAI)                         dma_channel.sv:860 (internal)
+         122      540  AND-tree x7 (re-balanced chain)                dma_channel.sv:105 g_ch[1].u_ch.wa_pop
+         139      679  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[1].u_ch.u_wagen.do_pop
+         114      793  mux2 select                                    dma_ch_agen.sv:474 g_ch[1].u_ch.u_wagen.si[122]
+         161      954  mux with constant input = or gate              dma_ch_agen.sv:148 ~7649y[0]
+         179     1133  alu 10b                                        dma_ch_agen.sv:152 ~alu#30891[9]
+         186     1319  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:260 ~7652[0]
+         179     1498  alu 10b                                        dma_ch_agen.sv:152 ~alu#30896[9]
+         186     1684  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 ~7657[0]
+         179     1863  alu 10b                                        dma_ch_agen.sv:152 ~alu#30901[9]
+         199     2062  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:263 g_ch[1].u_ch.u_wagen.lim_e[0
+          85     2146  complex gate (AOI/OAI)                         dma_ch_agen.sv:266 (internal)
+         174     2320  AND-tree x3 (re-balanced chain)                dma_ch_agen.sv:266 g_ch[1].u_ch.u_wagen.n_ok
+         105     2425  AND-tree x2                                    dma_ch_agen.sv:495 ~7833y
+          78     2503  register enable                                dma_ch_agen.sv:494 (internal)
+          38     2541  setup / output delay                          
+
+ #23  u_tmx.a_src_sel[8] (reg) -> u_tmx.ti_och[3] (reg)   arrival 2,424 ps  required 2,962 ps  slack +538 ps   [58 gate levels, 34 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg u_tmx.a_src_sel                                      
+          93      290  not                                                               ~10006y[0]
+          94      384  alu 9b (const operand)                         dma_trig_mtx.sv:33 ~alu#27908[8]
+         131      514  XOR-tree x3 (re-balanced chain)                                   ~xor#27912
+           7      521  complex gate (AOI/OAI)                                            (internal)
+          45      566  reduce_or x2                                                      ~10007y
+          10      576  mux of constants                               dma_trig_mtx.sv:17 ~10016y[0]
+          37      613  demux 1:4 x4b                                  dma_trig_mtx.sv:17 ~10017y[0]
+          44      657  mux with constant input = and gate             dma_trig_mtx.sv:17 ~mux#6100[0]
+         108      765  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10042y[0]
+          99      864  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10045y[3]
+          52      916  bwmux                                          dma_trig_mtx.sv:17 ~10052y[7]
+          75      991  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6068[7]
+         108     1099  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10092y[3]
+          99     1198  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10095y[3]
+          52     1250  bwmux                                          dma_trig_mtx.sv:17 ~10102y[3]
+          75     1325  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6031[3]
+         108     1434  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10126y[3]
+          99     1532  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10129y[3]
+          52     1585  bwmux                                          dma_trig_mtx.sv:17 ~10136y[3]
+          72     1656  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 u_tmx.n_ti[3]
+         105     1761  bmux 4:1 x4b                                   dma_trig_mtx.sv:18 ~10201y[3]
+          26     1787  eq 4b                                          dma_trig_mtx.sv:18 ~10204y
+           7     1794  complex gate (AOI/OAI)                         dma_trig_mtx.sv:18 (internal)
+          15     1809  logic_not x1                                   dma_trig_mtx.sv:20 ~10212y
+          52     1861  mux2                                           dma_trig_mtx.sv:20 ~10213y
+           7     1868  complex gate (AOI/OAI)                         dma_trig_mtx.sv:20 (internal)
+          70     1938  AND-tree x2                                    dma_trig_mtx.sv:33 ~10875y
+         140     2078  priority-mux x3 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3606[3]
+          26     2104  AND-tree x2                                                       ~10939y[3]
+         102     2206  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3673[3]
+          99     2305  priority-mux x3 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3339[3]
+          26     2331  OR-tree x2                                                        ~11054y[3]
+          93     2424  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3406[3]
+          38     2462  setup / output delay                          
+
+ #24  u_tmx.a_src_sel[8] (reg) -> u_tmx.ti_oside[0] (reg)   arrival 2,424 ps  required 2,962 ps  slack +538 ps   [58 gate levels, 34 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg u_tmx.a_src_sel                                      
+          93      290  not                                                               ~10006y[0]
+          94      384  alu 9b (const operand)                         dma_trig_mtx.sv:33 ~alu#27908[8]
+         131      514  XOR-tree x3 (re-balanced chain)                                   ~xor#27912
+           7      521  complex gate (AOI/OAI)                                            (internal)
+          45      566  reduce_or x2                                                      ~10007y
+          10      576  mux of constants                               dma_trig_mtx.sv:17 ~10016y[0]
+          37      613  demux 1:4 x4b                                  dma_trig_mtx.sv:17 ~10017y[0]
+          44      657  mux with constant input = and gate             dma_trig_mtx.sv:17 ~mux#6100[0]
+         108      765  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10042y[0]
+          99      864  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10045y[3]
+          52      916  bwmux                                          dma_trig_mtx.sv:17 ~10052y[7]
+          75      991  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6068[7]
+         108     1099  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10092y[3]
+          99     1198  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10095y[3]
+          52     1250  bwmux                                          dma_trig_mtx.sv:17 ~10102y[3]
+          75     1325  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6031[3]
+         108     1434  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10126y[3]
+          99     1532  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10129y[3]
+          52     1585  bwmux                                          dma_trig_mtx.sv:17 ~10136y[3]
+          72     1656  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 u_tmx.n_ti[3]
+         105     1761  bmux 4:1 x4b                                   dma_trig_mtx.sv:18 ~10201y[3]
+          26     1787  eq 4b                                          dma_trig_mtx.sv:18 ~10204y
+           7     1794  complex gate (AOI/OAI)                         dma_trig_mtx.sv:18 (internal)
+          15     1809  logic_not x1                                   dma_trig_mtx.sv:20 ~10212y
+          52     1861  mux2                                           dma_trig_mtx.sv:20 ~10213y
+           7     1868  complex gate (AOI/OAI)                         dma_trig_mtx.sv:20 (internal)
+          70     1938  AND-tree x2                                    dma_trig_mtx.sv:33 ~10875y
+         140     2078  priority-mux x3 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3601[0]
+          26     2104  OR-tree x2                                                        ~10942y[0]
+         102     2206  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3669[0]
+          99     2305  priority-mux x3 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3334[0]
+          26     2331  OR-tree x2                                                        ~11057y[0]
+          93     2424  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3402[0]
+          38     2462  setup / output delay                          
+
+ #25  u_tmx.a_src_sel[8] (reg) -> u_tmx.ti_own[0] (reg)   arrival 2,424 ps  required 2,962 ps  slack +538 ps   [58 gate levels, 34 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg u_tmx.a_src_sel                                      
+          93      290  not                                                               ~10006y[0]
+          94      384  alu 9b (const operand)                         dma_trig_mtx.sv:33 ~alu#27908[8]
+         131      514  XOR-tree x3 (re-balanced chain)                                   ~xor#27912
+           7      521  complex gate (AOI/OAI)                                            (internal)
+          45      566  reduce_or x2                                                      ~10007y
+          10      576  mux of constants                               dma_trig_mtx.sv:17 ~10016y[0]
+          37      613  demux 1:4 x4b                                  dma_trig_mtx.sv:17 ~10017y[0]
+          44      657  mux with constant input = and gate             dma_trig_mtx.sv:17 ~mux#6100[0]
+         108      765  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10042y[0]
+          99      864  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10045y[3]
+          52      916  bwmux                                          dma_trig_mtx.sv:17 ~10052y[7]
+          75      991  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6068[7]
+         108     1099  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10092y[3]
+          99     1198  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10095y[3]
+          52     1250  bwmux                                          dma_trig_mtx.sv:17 ~10102y[3]
+          75     1325  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6031[3]
+         108     1434  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10126y[3]
+          99     1532  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10129y[3]
+          52     1585  bwmux                                          dma_trig_mtx.sv:17 ~10136y[3]
+          72     1656  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 u_tmx.n_ti[3]
+         105     1761  bmux 4:1 x4b                                   dma_trig_mtx.sv:18 ~10201y[3]
+          26     1787  eq 4b                                          dma_trig_mtx.sv:18 ~10204y
+           7     1794  complex gate (AOI/OAI)                         dma_trig_mtx.sv:18 (internal)
+          15     1809  logic_not x1                                   dma_trig_mtx.sv:20 ~10212y
+          52     1861  mux2                                           dma_trig_mtx.sv:20 ~10213y
+           7     1868  complex gate (AOI/OAI)                         dma_trig_mtx.sv:20 (internal)
+          70     1938  AND-tree x2                                    dma_trig_mtx.sv:33 ~10875y
+         140     2078  priority-mux x3 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3611[0]
+          26     2104  OR-tree x2                                                        ~10933y[0]
+         102     2206  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3677[0]
+          99     2305  priority-mux x3 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3344[0]
+          26     2331  OR-tree x2                                                        ~11048y[0]
+          93     2424  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3410[0]
+          38     2462  setup / output delay                          
+
+ #26  u_tmx.a_src_sel[8] (reg) -> u_tmx.in_och[1] (reg)   arrival 2,418 ps  required 2,962 ps  slack +545 ps   [58 gate levels, 34 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg u_tmx.a_src_sel                                      
+          93      290  not                                                               ~10006y[0]
+          94      384  alu 9b (const operand)                         dma_trig_mtx.sv:33 ~alu#27908[8]
+         131      514  XOR-tree x3 (re-balanced chain)                                   ~xor#27912
+           7      521  complex gate (AOI/OAI)                                            (internal)
+          45      566  reduce_or x2                                                      ~10007y
+          10      576  mux of constants                               dma_trig_mtx.sv:17 ~10016y[0]
+          37      613  demux 1:4 x4b                                  dma_trig_mtx.sv:17 ~10017y[0]
+          44      657  mux with constant input = and gate             dma_trig_mtx.sv:17 ~mux#6100[0]
+         108      765  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10042y[0]
+          99      864  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10045y[3]
+          52      916  bwmux                                          dma_trig_mtx.sv:17 ~10052y[7]
+          75      991  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6068[7]
+         108     1099  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10092y[3]
+          99     1198  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10095y[3]
+          52     1250  bwmux                                          dma_trig_mtx.sv:17 ~10102y[3]
+          75     1325  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6031[3]
+         108     1434  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10126y[3]
+          99     1532  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10129y[3]
+          52     1585  bwmux                                          dma_trig_mtx.sv:17 ~10136y[3]
+          72     1656  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 u_tmx.n_ti[3]
+         105     1761  bmux 4:1 x4b                                   dma_trig_mtx.sv:18 ~10201y[3]
+          26     1787  eq 4b                                          dma_trig_mtx.sv:18 ~10204y
+           7     1794  complex gate (AOI/OAI)                         dma_trig_mtx.sv:18 (internal)
+          15     1809  logic_not x1                                   dma_trig_mtx.sv:20 ~10212y
+          52     1861  mux2                                           dma_trig_mtx.sv:20 ~10213y
+           7     1868  complex gate (AOI/OAI)                         dma_trig_mtx.sv:20 (internal)
+          70     1938  AND-tree x2                                    dma_trig_mtx.sv:33 ~10875y
+         133     2071  priority-mux x3 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3591[1]
+          26     2097  AND-tree x2                                                       ~10927y[1]
+         102     2200  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3653[1]
+          99     2299  priority-mux x3 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3324[1]
+          26     2325  OR-tree x2                                                        ~11042y[1]
+          93     2418  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3386[1]
+          38     2455  setup / output delay                          
+
+ #27  u_tmx.a_src_sel[8] (reg) -> u_tmx.in_oside[0] (reg)   arrival 2,418 ps  required 2,962 ps  slack +545 ps   [58 gate levels, 34 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg u_tmx.a_src_sel                                      
+          93      290  not                                                               ~10006y[0]
+          94      384  alu 9b (const operand)                         dma_trig_mtx.sv:33 ~alu#27908[8]
+         131      514  XOR-tree x3 (re-balanced chain)                                   ~xor#27912
+           7      521  complex gate (AOI/OAI)                                            (internal)
+          45      566  reduce_or x2                                                      ~10007y
+          10      576  mux of constants                               dma_trig_mtx.sv:17 ~10016y[0]
+          37      613  demux 1:4 x4b                                  dma_trig_mtx.sv:17 ~10017y[0]
+          44      657  mux with constant input = and gate             dma_trig_mtx.sv:17 ~mux#6100[0]
+         108      765  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10042y[0]
+          99      864  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10045y[3]
+          52      916  bwmux                                          dma_trig_mtx.sv:17 ~10052y[7]
+          75      991  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6068[7]
+         108     1099  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10092y[3]
+          99     1198  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10095y[3]
+          52     1250  bwmux                                          dma_trig_mtx.sv:17 ~10102y[3]
+          75     1325  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6031[3]
+         108     1434  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10126y[3]
+          99     1532  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10129y[3]
+          52     1585  bwmux                                          dma_trig_mtx.sv:17 ~10136y[3]
+          72     1656  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 u_tmx.n_ti[3]
+         105     1761  bmux 4:1 x4b                                   dma_trig_mtx.sv:18 ~10201y[3]
+          26     1787  eq 4b                                          dma_trig_mtx.sv:18 ~10204y
+           7     1794  complex gate (AOI/OAI)                         dma_trig_mtx.sv:18 (internal)
+          15     1809  logic_not x1                                   dma_trig_mtx.sv:20 ~10212y
+          52     1861  mux2                                           dma_trig_mtx.sv:20 ~10213y
+           7     1868  complex gate (AOI/OAI)                         dma_trig_mtx.sv:20 (internal)
+          70     1938  AND-tree x2                                    dma_trig_mtx.sv:33 ~10875y
+         133     2071  priority-mux x3 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3586[0]
+          26     2097  OR-tree x2                                                        ~10930y[0]
+         102     2200  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3649[0]
+          99     2299  priority-mux x3 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3319[0]
+          26     2325  OR-tree x2                                                        ~11045y[0]
+          93     2418  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3382[0]
+          38     2455  setup / output delay                          
+
+ #28  u_tmx.a_src_sel[8] (reg) -> u_tmx.in_own[0] (reg)   arrival 2,418 ps  required 2,962 ps  slack +545 ps   [58 gate levels, 34 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg u_tmx.a_src_sel                                      
+          93      290  not                                                               ~10006y[0]
+          94      384  alu 9b (const operand)                         dma_trig_mtx.sv:33 ~alu#27908[8]
+         131      514  XOR-tree x3 (re-balanced chain)                                   ~xor#27912
+           7      521  complex gate (AOI/OAI)                                            (internal)
+          45      566  reduce_or x2                                                      ~10007y
+          10      576  mux of constants                               dma_trig_mtx.sv:17 ~10016y[0]
+          37      613  demux 1:4 x4b                                  dma_trig_mtx.sv:17 ~10017y[0]
+          44      657  mux with constant input = and gate             dma_trig_mtx.sv:17 ~mux#6100[0]
+         108      765  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10042y[0]
+          99      864  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10045y[3]
+          52      916  bwmux                                          dma_trig_mtx.sv:17 ~10052y[7]
+          75      991  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6068[7]
+         108     1099  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10092y[3]
+          99     1198  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10095y[3]
+          52     1250  bwmux                                          dma_trig_mtx.sv:17 ~10102y[3]
+          75     1325  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6031[3]
+         108     1434  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10126y[3]
+          99     1532  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10129y[3]
+          52     1585  bwmux                                          dma_trig_mtx.sv:17 ~10136y[3]
+          72     1656  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 u_tmx.n_ti[3]
+         105     1761  bmux 4:1 x4b                                   dma_trig_mtx.sv:18 ~10201y[3]
+          26     1787  eq 4b                                          dma_trig_mtx.sv:18 ~10204y
+           7     1794  complex gate (AOI/OAI)                         dma_trig_mtx.sv:18 (internal)
+          15     1809  logic_not x1                                   dma_trig_mtx.sv:20 ~10212y
+          52     1861  mux2                                           dma_trig_mtx.sv:20 ~10213y
+           7     1868  complex gate (AOI/OAI)                         dma_trig_mtx.sv:20 (internal)
+          70     1938  AND-tree x2                                    dma_trig_mtx.sv:33 ~10875y
+         133     2071  priority-mux x3 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3596[0]
+          26     2097  OR-tree x2                                                        ~10921y[0]
+         102     2200  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3657[0]
+          99     2299  priority-mux x3 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3329[0]
+          26     2325  OR-tree x2                                                        ~11036y[0]
+          93     2418  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:33 ~mux#3390[0]
+          38     2455  setup / output delay                          
+
+ #29  g_ch[0].u_ch.c_str_in (reg) -> g_ch[0].u_ch.u_wagen.d_valid (reg)   arrival 2,393 ps  required 2,962 ps  slack +569 ps   [51 gate levels, 17 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg g_ch[0].u_ch.c_str_in                                
+          74      271  mux2 select                                    dma_channel.sv:105 g_ch[0].u_ch.wsrc_avail[0]
+         140      411  alu 8b                                         dma_channel.sv:105 ~alu#29540[7]
+           7      417  complex gate (AOI/OAI)                         dma_channel.sv:860 (internal)
+         122      540  AND-tree x7 (re-balanced chain)                dma_channel.sv:105 g_ch[0].u_ch.wa_pop
+         139      679  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[0].u_ch.u_wagen.do_pop
+         114      793  mux2 select                                    dma_ch_agen.sv:474 g_ch[0].u_ch.u_wagen.si[122]
+         161      954  mux with constant input = or gate              dma_ch_agen.sv:148 ~3253y[0]
+         179     1133  alu 10b                                        dma_ch_agen.sv:152 ~alu#29350[9]
+         186     1319  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:260 ~3256[0]
+         179     1498  alu 10b                                        dma_ch_agen.sv:152 ~alu#29355[9]
+         186     1684  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 ~3261[0]
+         179     1863  alu 10b                                        dma_ch_agen.sv:152 ~alu#29360[9]
+         199     2062  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:263 g_ch[0].u_ch.u_wagen.lim_e[0
+          85     2146  complex gate (AOI/OAI)                         dma_ch_agen.sv:266 (internal)
+         174     2320  AND-tree x3 (re-balanced chain)                dma_ch_agen.sv:266 g_ch[0].u_ch.u_wagen.n_ok
+          31     2351  mux with constant input = and gate             dma_ch_agen.sv:462 ~3432
+          42     2393  register input (enable mux)                    dma_ch_agen.sv:457 (internal)
+          38     2431  setup / output delay                          
+
+ #30  g_ch[1].u_ch.c_str_in (reg) -> g_ch[1].u_ch.u_wagen.d_valid (reg)   arrival 2,393 ps  required 2,962 ps  slack +569 ps   [51 gate levels, 17 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg g_ch[1].u_ch.c_str_in                                
+          74      271  mux2 select                                    dma_channel.sv:105 g_ch[1].u_ch.wsrc_avail[0]
+         140      411  alu 8b                                         dma_channel.sv:105 ~alu#31070[7]
+           7      417  complex gate (AOI/OAI)                         dma_channel.sv:860 (internal)
+         122      540  AND-tree x7 (re-balanced chain)                dma_channel.sv:105 g_ch[1].u_ch.wa_pop
+         139      679  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[1].u_ch.u_wagen.do_pop
+         114      793  mux2 select                                    dma_ch_agen.sv:474 g_ch[1].u_ch.u_wagen.si[122]
+         161      954  mux with constant input = or gate              dma_ch_agen.sv:148 ~7649y[0]
+         179     1133  alu 10b                                        dma_ch_agen.sv:152 ~alu#30891[9]
+         186     1319  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:260 ~7652[0]
+         179     1498  alu 10b                                        dma_ch_agen.sv:152 ~alu#30896[9]
+         186     1684  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 ~7657[0]
+         179     1863  alu 10b                                        dma_ch_agen.sv:152 ~alu#30901[9]
+         199     2062  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:263 g_ch[1].u_ch.u_wagen.lim_e[0
+          85     2146  complex gate (AOI/OAI)                         dma_ch_agen.sv:266 (internal)
+         174     2320  AND-tree x3 (re-balanced chain)                dma_ch_agen.sv:266 g_ch[1].u_ch.u_wagen.n_ok
+          31     2351  mux with constant input = and gate             dma_ch_agen.sv:462 ~7828
+          42     2393  register input (enable mux)                    dma_ch_agen.sv:457 (internal)
+          38     2431  setup / output delay                          
+
+ #31  u_lpi.tgt[0] (reg) -> g_ch[0].u_ch.u_ragen.d_burst[0] (reg)   arrival 2,094 ps  required 2,962 ps  slack +868 ps   [42 gate levels, 19 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         105      105  launch: reg u_lpi.tgt                                            
+          52      157  eq 4b                                          dma_lpi.sv:179     ~1044y
+           7      164  complex gate (AOI/OAI)                         dma_lpi.sv:179     (internal)
+          55      219  OR-tree x7 (re-balanced chain)                 dma_unit.sv:235    u_unit.s_pause_any
+          52      271  mux2                                           dma_unit.sv:241    c_pause[0]
+          70      342  OR-tree x3 (re-balanced chain)                 dma_channel.sv:390 g_ch[0].u_ch.pause_req
+          70      412  AND-tree x8 (re-balanced chain)                dma_channel.sv:393 g_ch[0].u_ch.run
+          40      452  AND-tree x2                                    dma_channel.sv:853 g_ch[0].u_ch.r_ok_run
+          70      522  AND-tree x6 (re-balanced chain)                dma_channel.sv:903 g_ch[0].u_ch.ra_pop
+         139      661  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[0].u_ch.u_ragen.do_pop
+          84      746  mux2 select                                    dma_ch_agen.sv:474 g_ch[0].u_ch.u_ragen.si[154]
+         164      910  mux with constant input = or gate              dma_ch_agen.sv:148 ~2667y[0]
+         179     1089  alu 10b                                        dma_ch_agen.sv:152 ~alu#28682[9]
+         186     1275  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:261 ~2674[0]
+         179     1454  alu 10b                                        dma_ch_agen.sv:152 ~alu#28687[9]
+         199     1653  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 g_ch[0].u_ch.u_ragen.lim_e[0
+          85     1738  complex gate (AOI/OAI)                         dma_ch_agen.sv:266 (internal)
+         174     1911  AND-tree x2 (re-balanced chain)                dma_ch_agen.sv:266 g_ch[0].u_ch.u_ragen.n_ok
+         105     2016  AND-tree x2                                    dma_ch_agen.sv:495 ~2888y
+          78     2094  register enable                                dma_ch_agen.sv:494 (internal)
+          38     2132  setup / output delay                          
+
+ #32  u_lpi.tgt[0] (reg) -> g_ch[1].u_ch.u_ragen.d_burst[0] (reg)   arrival 2,094 ps  required 2,962 ps  slack +868 ps   [42 gate levels, 19 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         105      105  launch: reg u_lpi.tgt                                            
+          52      157  eq 4b                                          dma_lpi.sv:179     ~1044y
+           7      164  complex gate (AOI/OAI)                         dma_lpi.sv:179     (internal)
+          55      219  OR-tree x7 (re-balanced chain)                 dma_unit.sv:235    u_unit.s_pause_any
+          52      271  mux2                                           dma_unit.sv:241    c_pause[1]
+          70      342  OR-tree x3 (re-balanced chain)                 dma_channel.sv:390 g_ch[1].u_ch.pause_req
+          70      412  AND-tree x8 (re-balanced chain)                dma_channel.sv:393 g_ch[1].u_ch.run
+          40      452  AND-tree x2                                    dma_channel.sv:853 g_ch[1].u_ch.r_ok_run
+          70      522  AND-tree x6 (re-balanced chain)                dma_channel.sv:903 g_ch[1].u_ch.ra_pop
+         139      661  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[1].u_ch.u_ragen.do_pop
+          84      746  mux2 select                                    dma_ch_agen.sv:419 g_ch[1].u_ch.u_ragen.si[154]
+         164      910  mux with constant input = or gate              dma_ch_agen.sv:148 ~7063y[0]
+         179     1089  alu 10b                                        dma_ch_agen.sv:152 ~alu#30223[9]
+         186     1275  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:261 ~7070[0]
+         179     1454  alu 10b                                        dma_ch_agen.sv:152 ~alu#30228[9]
+         199     1653  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 g_ch[1].u_ch.u_ragen.lim_e[0
+          85     1738  complex gate (AOI/OAI)                         dma_ch_agen.sv:266 (internal)
+         174     1911  AND-tree x2 (re-balanced chain)                dma_ch_agen.sv:266 g_ch[1].u_ch.u_ragen.n_ok
+         105     2016  AND-tree x2                                    dma_ch_agen.sv:495 ~7284y
+          78     2094  register enable                                dma_ch_agen.sv:494 (internal)
+          38     2132  setup / output delay                          
+
+ #33  u_lpi.tgt[0] (reg) -> g_ch[0].u_ch.u_ragen.d_addr[0] (reg)   arrival 2,065 ps  required 2,962 ps  slack +897 ps   [42 gate levels, 19 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         105      105  launch: reg u_lpi.tgt                                            
+          52      157  eq 4b                                          dma_lpi.sv:179     ~1044y
+           7      164  complex gate (AOI/OAI)                         dma_lpi.sv:179     (internal)
+          55      219  OR-tree x7 (re-balanced chain)                 dma_unit.sv:235    u_unit.s_pause_any
+          52      271  mux2                                           dma_unit.sv:241    c_pause[0]
+          70      342  OR-tree x3 (re-balanced chain)                 dma_channel.sv:390 g_ch[0].u_ch.pause_req
+          70      412  AND-tree x8 (re-balanced chain)                dma_channel.sv:393 g_ch[0].u_ch.run
+          40      452  AND-tree x2                                    dma_channel.sv:853 g_ch[0].u_ch.r_ok_run
+          70      522  AND-tree x6 (re-balanced chain)                dma_channel.sv:903 g_ch[0].u_ch.ra_pop
+         139      661  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[0].u_ch.u_ragen.do_pop
+          84      746  mux2 select                                    dma_ch_agen.sv:474 g_ch[0].u_ch.u_ragen.si[154]
+         164      910  mux with constant input = or gate              dma_ch_agen.sv:148 ~2667y[0]
+         179     1089  alu 10b                                        dma_ch_agen.sv:152 ~alu#28682[9]
+         186     1275  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:261 ~2674[0]
+         179     1454  alu 10b                                        dma_ch_agen.sv:152 ~alu#28687[9]
+         199     1653  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 g_ch[0].u_ch.u_ragen.lim_e[0
+          85     1738  complex gate (AOI/OAI)                         dma_ch_agen.sv:266 (internal)
+         174     1911  AND-tree x2 (re-balanced chain)                dma_ch_agen.sv:266 g_ch[0].u_ch.u_ragen.n_ok
+         105     2016  AND-tree x2                                    dma_ch_agen.sv:495 ~2888y
+          49     2065  register enable                                dma_ch_agen.sv:494 (internal)
+          38     2103  setup / output delay                          
+
+ #34  u_lpi.tgt[0] (reg) -> g_ch[1].u_ch.u_ragen.d_addr[0] (reg)   arrival 2,065 ps  required 2,962 ps  slack +897 ps   [42 gate levels, 19 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         105      105  launch: reg u_lpi.tgt                                            
+          52      157  eq 4b                                          dma_lpi.sv:179     ~1044y
+           7      164  complex gate (AOI/OAI)                         dma_lpi.sv:179     (internal)
+          55      219  OR-tree x7 (re-balanced chain)                 dma_unit.sv:235    u_unit.s_pause_any
+          52      271  mux2                                           dma_unit.sv:241    c_pause[1]
+          70      342  OR-tree x3 (re-balanced chain)                 dma_channel.sv:390 g_ch[1].u_ch.pause_req
+          70      412  AND-tree x8 (re-balanced chain)                dma_channel.sv:393 g_ch[1].u_ch.run
+          40      452  AND-tree x2                                    dma_channel.sv:853 g_ch[1].u_ch.r_ok_run
+          70      522  AND-tree x6 (re-balanced chain)                dma_channel.sv:903 g_ch[1].u_ch.ra_pop
+         139      661  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[1].u_ch.u_ragen.do_pop
+          84      746  mux2 select                                    dma_ch_agen.sv:419 g_ch[1].u_ch.u_ragen.si[154]
+         164      910  mux with constant input = or gate              dma_ch_agen.sv:148 ~7063y[0]
+         179     1089  alu 10b                                        dma_ch_agen.sv:152 ~alu#30223[9]
+         186     1275  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:261 ~7070[0]
+         179     1454  alu 10b                                        dma_ch_agen.sv:152 ~alu#30228[9]
+         199     1653  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 g_ch[1].u_ch.u_ragen.lim_e[0
+          85     1738  complex gate (AOI/OAI)                         dma_ch_agen.sv:266 (internal)
+         174     1911  AND-tree x2 (re-balanced chain)                dma_ch_agen.sv:266 g_ch[1].u_ch.u_ragen.n_ok
+         105     2016  AND-tree x2                                    dma_ch_agen.sv:495 ~7284y
+          49     2065  register enable                                dma_ch_agen.sv:494 (internal)
+          38     2103  setup / output delay                          
+
+ #35  u_tmx.a_src_sel[8] (reg) -> u_tmx.s_ext[0] (reg)   arrival 2,057 ps  required 2,962 ps  slack +905 ps   [45 gate levels, 29 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg u_tmx.a_src_sel                                      
+          93      290  not                                                               ~10006y[0]
+          94      384  alu 9b (const operand)                         dma_trig_mtx.sv:33 ~alu#27908[8]
+         131      514  XOR-tree x3 (re-balanced chain)                                   ~xor#27912
+           7      521  complex gate (AOI/OAI)                                            (internal)
+          45      566  reduce_or x2                                                      ~10007y
+          10      576  mux of constants                               dma_trig_mtx.sv:17 ~10016y[0]
+          37      613  demux 1:4 x4b                                  dma_trig_mtx.sv:17 ~10017y[0]
+          44      657  mux with constant input = and gate             dma_trig_mtx.sv:17 ~mux#6100[0]
+         108      765  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10042y[0]
+          99      864  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10045y[3]
+          52      916  bwmux                                          dma_trig_mtx.sv:17 ~10052y[7]
+          75      991  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6068[7]
+         108     1099  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10092y[3]
+          99     1198  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10095y[3]
+          52     1250  bwmux                                          dma_trig_mtx.sv:17 ~10102y[3]
+          75     1325  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6031[3]
+         108     1434  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10126y[3]
+          99     1532  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10129y[3]
+          52     1585  bwmux                                          dma_trig_mtx.sv:17 ~10136y[3]
+          72     1656  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 u_tmx.n_ti[3]
+         105     1761  bmux 4:1 x4b                                   dma_trig_mtx.sv:18 ~10201y[3]
+          26     1787  eq 4b                                          dma_trig_mtx.sv:18 ~10204y
+           7     1794  complex gate (AOI/OAI)                         dma_trig_mtx.sv:18 (internal)
+          15     1809  logic_not x1                                   dma_trig_mtx.sv:20 ~10212y
+          52     1861  mux2                                           dma_trig_mtx.sv:20 ~10213y
+           7     1868  complex gate (AOI/OAI)                         dma_trig_mtx.sv:20 (internal)
+          70     1938  AND-tree x2                                    dma_trig_mtx.sv:33 ~10875y
+          70     2008  reduce_and x2                                                     ~make_patterns_logic#25326
+          49     2057  register enable                                dma_trig_mtx.sv:23 (internal)
+          38     2095  setup / output delay                          
+
+ #36  u_tmx.a_src_sel[8] (reg) -> u_tmx.d_ext[0] (reg)   arrival 2,057 ps  required 2,962 ps  slack +905 ps   [45 gate levels, 29 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg u_tmx.a_src_sel                                      
+          93      290  not                                                               ~10006y[0]
+          94      384  alu 9b (const operand)                         dma_trig_mtx.sv:33 ~alu#27908[8]
+         131      514  XOR-tree x3 (re-balanced chain)                                   ~xor#27912
+           7      521  complex gate (AOI/OAI)                                            (internal)
+          45      566  reduce_or x2                                                      ~10007y
+          10      576  mux of constants                               dma_trig_mtx.sv:17 ~10016y[0]
+          37      613  demux 1:4 x4b                                  dma_trig_mtx.sv:17 ~10017y[0]
+          44      657  mux with constant input = and gate             dma_trig_mtx.sv:17 ~mux#6100[0]
+         108      765  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10042y[0]
+          99      864  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10045y[3]
+          52      916  bwmux                                          dma_trig_mtx.sv:17 ~10052y[7]
+          75      991  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6068[7]
+         108     1099  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10092y[3]
+          99     1198  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10095y[3]
+          52     1250  bwmux                                          dma_trig_mtx.sv:17 ~10102y[3]
+          75     1325  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6031[3]
+         108     1434  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10126y[3]
+          99     1532  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10129y[3]
+          52     1585  bwmux                                          dma_trig_mtx.sv:17 ~10136y[3]
+          72     1656  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 u_tmx.n_ti[3]
+         105     1761  bmux 4:1 x4b                                   dma_trig_mtx.sv:18 ~10256y[3]
+          26     1787  eq 4b                                          dma_trig_mtx.sv:18 ~10259y
+           7     1794  complex gate (AOI/OAI)                         dma_trig_mtx.sv:18 (internal)
+          15     1809  logic_not x1                                   dma_trig_mtx.sv:20 ~10267y
+          52     1861  mux2                                           dma_trig_mtx.sv:20 ~10268y
+           7     1868  complex gate (AOI/OAI)                         dma_trig_mtx.sv:20 (internal)
+          70     1938  AND-tree x2                                    dma_trig_mtx.sv:34 ~10917y
+          70     2008  reduce_and x2                                                     ~make_patterns_logic#25332
+          49     2057  register enable                                dma_trig_mtx.sv:23 (internal)
+          38     2095  setup / output delay                          
+
+ #37  u_tmx.a_src_sel[8] (reg) -> u_tmx.s_idx[8] (reg)   arrival 2,057 ps  required 2,962 ps  slack +905 ps   [45 gate levels, 29 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg u_tmx.a_src_sel                                      
+          93      290  not                                                               ~10006y[0]
+          94      384  alu 9b (const operand)                         dma_trig_mtx.sv:33 ~alu#27908[8]
+         131      514  XOR-tree x3 (re-balanced chain)                                   ~xor#27912
+           7      521  complex gate (AOI/OAI)                                            (internal)
+          45      566  reduce_or x2                                                      ~10007y
+          10      576  mux of constants                               dma_trig_mtx.sv:17 ~10016y[0]
+          37      613  demux 1:4 x4b                                  dma_trig_mtx.sv:17 ~10017y[0]
+          44      657  mux with constant input = and gate             dma_trig_mtx.sv:17 ~mux#6100[0]
+         108      765  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10042y[0]
+          99      864  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10045y[3]
+          52      916  bwmux                                          dma_trig_mtx.sv:17 ~10052y[7]
+          75      991  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6068[7]
+         108     1099  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10092y[3]
+          99     1198  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10095y[3]
+          52     1250  bwmux                                          dma_trig_mtx.sv:17 ~10102y[3]
+          75     1325  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6031[3]
+         108     1434  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10126y[3]
+          99     1532  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10129y[3]
+          52     1585  bwmux                                          dma_trig_mtx.sv:17 ~10136y[3]
+          72     1656  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 u_tmx.n_ti[3]
+         105     1761  bmux 4:1 x4b                                   dma_trig_mtx.sv:18 ~10201y[3]
+          26     1787  eq 4b                                          dma_trig_mtx.sv:18 ~10204y
+           7     1794  complex gate (AOI/OAI)                         dma_trig_mtx.sv:18 (internal)
+          15     1809  logic_not x1                                   dma_trig_mtx.sv:20 ~10212y
+          52     1861  mux2                                           dma_trig_mtx.sv:20 ~10213y
+           7     1868  complex gate (AOI/OAI)                         dma_trig_mtx.sv:20 (internal)
+          70     1938  AND-tree x2                                    dma_trig_mtx.sv:33 ~10875y
+          70     2008  reduce_and x2                                                     ~make_patterns_logic#25326
+          49     2057  register enable                                dma_trig_mtx.sv:23 (internal)
+          38     2095  setup / output delay                          
+
+ #38  u_tmx.a_src_sel[8] (reg) -> u_tmx.d_idx[8] (reg)   arrival 2,057 ps  required 2,962 ps  slack +905 ps   [45 gate levels, 29 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg u_tmx.a_src_sel                                      
+          93      290  not                                                               ~10006y[0]
+          94      384  alu 9b (const operand)                         dma_trig_mtx.sv:33 ~alu#27908[8]
+         131      514  XOR-tree x3 (re-balanced chain)                                   ~xor#27912
+           7      521  complex gate (AOI/OAI)                                            (internal)
+          45      566  reduce_or x2                                                      ~10007y
+          10      576  mux of constants                               dma_trig_mtx.sv:17 ~10016y[0]
+          37      613  demux 1:4 x4b                                  dma_trig_mtx.sv:17 ~10017y[0]
+          44      657  mux with constant input = and gate             dma_trig_mtx.sv:17 ~mux#6100[0]
+         108      765  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10042y[0]
+          99      864  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10045y[3]
+          52      916  bwmux                                          dma_trig_mtx.sv:17 ~10052y[7]
+          75      991  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6068[7]
+         108     1099  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10092y[3]
+          99     1198  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10095y[3]
+          52     1250  bwmux                                          dma_trig_mtx.sv:17 ~10102y[3]
+          75     1325  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6031[3]
+         108     1434  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10126y[3]
+          99     1532  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10129y[3]
+          52     1585  bwmux                                          dma_trig_mtx.sv:17 ~10136y[3]
+          72     1656  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 u_tmx.n_ti[3]
+         105     1761  bmux 4:1 x4b                                   dma_trig_mtx.sv:18 ~10256y[3]
+          26     1787  eq 4b                                          dma_trig_mtx.sv:18 ~10259y
+           7     1794  complex gate (AOI/OAI)                         dma_trig_mtx.sv:18 (internal)
+          15     1809  logic_not x1                                   dma_trig_mtx.sv:20 ~10267y
+          52     1861  mux2                                           dma_trig_mtx.sv:20 ~10268y
+           7     1868  complex gate (AOI/OAI)                         dma_trig_mtx.sv:20 (internal)
+          70     1938  AND-tree x2                                    dma_trig_mtx.sv:34 ~10917y
+          70     2008  reduce_and x2                                                     ~make_patterns_logic#25332
+          49     2057  register enable                                dma_trig_mtx.sv:23 (internal)
+          38     2095  setup / output delay                          
+
+ #39  u_tmx.a_src_sel[8] (reg) -> u_tmx.d_v[0] (reg)   arrival 2,016 ps  required 2,962 ps  slack +946 ps   [45 gate levels, 30 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg u_tmx.a_src_sel                                      
+          93      290  not                                                               ~10006y[0]
+          94      384  alu 9b (const operand)                         dma_trig_mtx.sv:33 ~alu#27908[8]
+         131      514  XOR-tree x3 (re-balanced chain)                                   ~xor#27912
+           7      521  complex gate (AOI/OAI)                                            (internal)
+          45      566  reduce_or x2                                                      ~10007y
+          10      576  mux of constants                               dma_trig_mtx.sv:17 ~10016y[0]
+          37      613  demux 1:4 x4b                                  dma_trig_mtx.sv:17 ~10017y[0]
+          44      657  mux with constant input = and gate             dma_trig_mtx.sv:17 ~mux#6100[0]
+         108      765  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10042y[0]
+          99      864  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10045y[3]
+          52      916  bwmux                                          dma_trig_mtx.sv:17 ~10052y[7]
+          75      991  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6068[7]
+         108     1099  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10092y[3]
+          99     1198  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10095y[3]
+          52     1250  bwmux                                          dma_trig_mtx.sv:17 ~10102y[3]
+          75     1325  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6031[3]
+         108     1434  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10126y[3]
+          99     1532  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10129y[3]
+          52     1585  bwmux                                          dma_trig_mtx.sv:17 ~10136y[3]
+          72     1656  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 u_tmx.n_ti[3]
+         105     1761  bmux 4:1 x4b                                   dma_trig_mtx.sv:18 ~10256y[3]
+          26     1787  eq 4b                                          dma_trig_mtx.sv:18 ~10259y
+           7     1794  complex gate (AOI/OAI)                         dma_trig_mtx.sv:18 (internal)
+          15     1809  logic_not x1                                   dma_trig_mtx.sv:20 ~10267y
+          52     1861  mux2                                           dma_trig_mtx.sv:20 ~10268y
+           7     1868  complex gate (AOI/OAI)                         dma_trig_mtx.sv:20 (internal)
+          70     1938  AND-tree x2                                    dma_trig_mtx.sv:34 ~10917y
+          26     1964  OR-tree x2                                     dma_trig_mtx.sv:34 ~mux#3488
+          52     2016  mux2                                           dma_trig_mtx.sv:33 ~mux#3637
+          38     2054  setup / output delay                          
+
+ #40  u_tmx.a_src_sel[8] (reg) -> u_tmx.s_v[0] (reg)   arrival 2,016 ps  required 2,962 ps  slack +946 ps   [45 gate levels, 30 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg u_tmx.a_src_sel                                      
+          93      290  not                                                               ~10006y[0]
+          94      384  alu 9b (const operand)                         dma_trig_mtx.sv:33 ~alu#27908[8]
+         131      514  XOR-tree x3 (re-balanced chain)                                   ~xor#27912
+           7      521  complex gate (AOI/OAI)                                            (internal)
+          45      566  reduce_or x2                                                      ~10007y
+          10      576  mux of constants                               dma_trig_mtx.sv:17 ~10016y[0]
+          37      613  demux 1:4 x4b                                  dma_trig_mtx.sv:17 ~10017y[0]
+          44      657  mux with constant input = and gate             dma_trig_mtx.sv:17 ~mux#6100[0]
+         108      765  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10042y[0]
+          99      864  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10045y[3]
+          52      916  bwmux                                          dma_trig_mtx.sv:17 ~10052y[7]
+          75      991  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6068[7]
+         108     1099  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10092y[3]
+          99     1198  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10095y[3]
+          52     1250  bwmux                                          dma_trig_mtx.sv:17 ~10102y[3]
+          75     1325  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6031[3]
+         108     1434  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10126y[3]
+          99     1532  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10129y[3]
+          52     1585  bwmux                                          dma_trig_mtx.sv:17 ~10136y[3]
+          72     1656  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 u_tmx.n_ti[3]
+         105     1761  bmux 4:1 x4b                                   dma_trig_mtx.sv:18 ~10201y[3]
+          26     1787  eq 4b                                          dma_trig_mtx.sv:18 ~10204y
+           7     1794  complex gate (AOI/OAI)                         dma_trig_mtx.sv:18 (internal)
+          15     1809  logic_not x1                                   dma_trig_mtx.sv:20 ~10212y
+          52     1861  mux2                                           dma_trig_mtx.sv:20 ~10213y
+           7     1868  complex gate (AOI/OAI)                         dma_trig_mtx.sv:20 (internal)
+          70     1938  AND-tree x2                                    dma_trig_mtx.sv:33 ~10875y
+          26     1964  OR-tree x2                                     dma_trig_mtx.sv:33 ~mux#3581
+          52     2016  mux2                                           dma_trig_mtx.sv:33 ~mux#3645
+          38     2054  setup / output delay                          
+
+ #41  u_lpi.tgt[0] (reg) -> g_ch[0].u_ch.u_ragen.d_valid (reg)   arrival 1,984 ps  required 2,962 ps  slack +978 ps   [42 gate levels, 19 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         105      105  launch: reg u_lpi.tgt                                            
+          52      157  eq 4b                                          dma_lpi.sv:179     ~1044y
+           7      164  complex gate (AOI/OAI)                         dma_lpi.sv:179     (internal)
+          55      219  OR-tree x7 (re-balanced chain)                 dma_unit.sv:235    u_unit.s_pause_any
+          52      271  mux2                                           dma_unit.sv:241    c_pause[0]
+          70      342  OR-tree x3 (re-balanced chain)                 dma_channel.sv:390 g_ch[0].u_ch.pause_req
+          70      412  AND-tree x8 (re-balanced chain)                dma_channel.sv:393 g_ch[0].u_ch.run
+          40      452  AND-tree x2                                    dma_channel.sv:853 g_ch[0].u_ch.r_ok_run
+          70      522  AND-tree x6 (re-balanced chain)                dma_channel.sv:903 g_ch[0].u_ch.ra_pop
+         139      661  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[0].u_ch.u_ragen.do_pop
+          84      746  mux2 select                                    dma_ch_agen.sv:474 g_ch[0].u_ch.u_ragen.si[154]
+         164      910  mux with constant input = or gate              dma_ch_agen.sv:148 ~2667y[0]
+         179     1089  alu 10b                                        dma_ch_agen.sv:152 ~alu#28682[9]
+         186     1275  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:261 ~2674[0]
+         179     1454  alu 10b                                        dma_ch_agen.sv:152 ~alu#28687[9]
+         199     1653  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 g_ch[0].u_ch.u_ragen.lim_e[0
+          85     1738  complex gate (AOI/OAI)                         dma_ch_agen.sv:266 (internal)
+         174     1911  AND-tree x2 (re-balanced chain)                dma_ch_agen.sv:266 g_ch[0].u_ch.u_ragen.n_ok
+          31     1942  mux with constant input = and gate             dma_ch_agen.sv:462 ~2883
+          42     1984  register input (enable mux)                    dma_ch_agen.sv:457 (internal)
+          38     2022  setup / output delay                          
+
+ #42  u_lpi.tgt[0] (reg) -> g_ch[1].u_ch.u_ragen.d_valid (reg)   arrival 1,984 ps  required 2,962 ps  slack +978 ps   [42 gate levels, 19 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         105      105  launch: reg u_lpi.tgt                                            
+          52      157  eq 4b                                          dma_lpi.sv:179     ~1044y
+           7      164  complex gate (AOI/OAI)                         dma_lpi.sv:179     (internal)
+          55      219  OR-tree x7 (re-balanced chain)                 dma_unit.sv:235    u_unit.s_pause_any
+          52      271  mux2                                           dma_unit.sv:241    c_pause[1]
+          70      342  OR-tree x3 (re-balanced chain)                 dma_channel.sv:390 g_ch[1].u_ch.pause_req
+          70      412  AND-tree x8 (re-balanced chain)                dma_channel.sv:393 g_ch[1].u_ch.run
+          40      452  AND-tree x2                                    dma_channel.sv:853 g_ch[1].u_ch.r_ok_run
+          70      522  AND-tree x6 (re-balanced chain)                dma_channel.sv:903 g_ch[1].u_ch.ra_pop
+         139      661  AND-tree x2                                    dma_ch_agen.sv:414 g_ch[1].u_ch.u_ragen.do_pop
+          84      746  mux2 select                                    dma_ch_agen.sv:419 g_ch[1].u_ch.u_ragen.si[154]
+         164      910  mux with constant input = or gate              dma_ch_agen.sv:148 ~7063y[0]
+         179     1089  alu 10b                                        dma_ch_agen.sv:152 ~alu#30223[9]
+         186     1275  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:261 ~7070[0]
+         179     1454  alu 10b                                        dma_ch_agen.sv:152 ~alu#30228[9]
+         199     1653  priority-mux x3 (AND-OR restructured)          dma_ch_agen.sv:262 g_ch[1].u_ch.u_ragen.lim_e[0
+          85     1738  complex gate (AOI/OAI)                         dma_ch_agen.sv:266 (internal)
+         174     1911  AND-tree x2 (re-balanced chain)                dma_ch_agen.sv:266 g_ch[1].u_ch.u_ragen.n_ok
+          31     1942  mux with constant input = and gate             dma_ch_agen.sv:462 ~7279
+          42     1984  register input (enable mux)                    dma_ch_agen.sv:457 (internal)
+          38     2022  setup / output delay                          
+
+ #43  u_tmx.a_src_sel[8] (reg) -> g_ch[0].u_ch.tm_des_err (reg)   arrival 1,887 ps  required 2,962 ps  slack +1075 ps   [42 gate levels, 27 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg u_tmx.a_src_sel                                      
+          93      290  not                                                               ~10006y[0]
+          94      384  alu 9b (const operand)                         dma_trig_mtx.sv:33 ~alu#27908[8]
+         131      514  XOR-tree x3 (re-balanced chain)                                   ~xor#27912
+           7      521  complex gate (AOI/OAI)                                            (internal)
+          45      566  reduce_or x2                                                      ~10007y
+          10      576  mux of constants                               dma_trig_mtx.sv:17 ~10016y[0]
+          37      613  demux 1:4 x4b                                  dma_trig_mtx.sv:17 ~10017y[0]
+          44      657  mux with constant input = and gate             dma_trig_mtx.sv:17 ~mux#6100[0]
+         108      765  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10042y[0]
+          99      864  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10045y[3]
+          52      916  bwmux                                          dma_trig_mtx.sv:17 ~10052y[7]
+          75      991  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6068[7]
+         108     1099  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10092y[3]
+          99     1198  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10095y[3]
+          52     1250  bwmux                                          dma_trig_mtx.sv:17 ~10102y[3]
+          75     1325  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6031[3]
+         108     1434  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10126y[3]
+          99     1532  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10129y[3]
+          52     1585  bwmux                                          dma_trig_mtx.sv:17 ~10136y[3]
+          72     1656  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 u_tmx.n_ti[3]
+         105     1761  bmux 4:1 x4b                                   dma_trig_mtx.sv:18 ~10256y[3]
+          26     1787  eq 4b                                          dma_trig_mtx.sv:18 ~10259y
+           7     1794  complex gate (AOI/OAI)                         dma_trig_mtx.sv:18 (internal)
+          15     1809  logic_not x1                                   dma_trig_mtx.sv:20 ~10267y
+          52     1861  mux2                                           dma_trig_mtx.sv:20 ~10268y
+          26     1887  AND-tree x3 (re-balanced chain)                dma_trig_mtx.sv:21 ~10459y[0]
+          38     1925  setup / output delay                          
+
+ #44  u_tmx.a_src_sel[8] (reg) -> g_ch[1].u_ch.tm_des_err (reg)   arrival 1,887 ps  required 2,962 ps  slack +1075 ps   [42 gate levels, 27 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg u_tmx.a_src_sel                                      
+          93      290  not                                                               ~10006y[0]
+          94      384  alu 9b (const operand)                         dma_trig_mtx.sv:33 ~alu#27908[8]
+         131      514  XOR-tree x3 (re-balanced chain)                                   ~xor#27912
+           7      521  complex gate (AOI/OAI)                                            (internal)
+          45      566  reduce_or x2                                                      ~10007y
+          10      576  mux of constants                               dma_trig_mtx.sv:17 ~10016y[0]
+          37      613  demux 1:4 x4b                                  dma_trig_mtx.sv:17 ~10017y[0]
+          44      657  mux with constant input = and gate             dma_trig_mtx.sv:17 ~mux#6100[0]
+         108      765  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10042y[0]
+          99      864  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10045y[3]
+          52      916  bwmux                                          dma_trig_mtx.sv:17 ~10052y[7]
+          75      991  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6068[7]
+         108     1099  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10092y[3]
+          99     1198  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10095y[3]
+          52     1250  bwmux                                          dma_trig_mtx.sv:17 ~10102y[3]
+          75     1325  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6031[3]
+         108     1434  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10126y[3]
+          99     1532  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10129y[3]
+          52     1585  bwmux                                          dma_trig_mtx.sv:17 ~10136y[3]
+          72     1656  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 u_tmx.n_ti[3]
+         105     1761  bmux 4:1 x4b                                   dma_trig_mtx.sv:18 ~10403y[3]
+          26     1787  eq 4b                                          dma_trig_mtx.sv:18 ~10406y
+           7     1794  complex gate (AOI/OAI)                         dma_trig_mtx.sv:18 (internal)
+          15     1809  logic_not x1                                   dma_trig_mtx.sv:20 ~10414y
+          52     1861  mux2                                           dma_trig_mtx.sv:20 ~10415y
+          26     1887  AND-tree x3 (re-balanced chain)                dma_trig_mtx.sv:21 ~10459y[1]
+          38     1925  setup / output delay                          
+
+ #45  u_tmx.a_src_sel[8] (reg) -> g_ch[0].u_ch.tm_src_err (reg)   arrival 1,887 ps  required 2,962 ps  slack +1075 ps   [42 gate levels, 27 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg u_tmx.a_src_sel                                      
+          93      290  not                                                               ~10006y[0]
+          94      384  alu 9b (const operand)                         dma_trig_mtx.sv:33 ~alu#27908[8]
+         131      514  XOR-tree x3 (re-balanced chain)                                   ~xor#27912
+           7      521  complex gate (AOI/OAI)                                            (internal)
+          45      566  reduce_or x2                                                      ~10007y
+          10      576  mux of constants                               dma_trig_mtx.sv:17 ~10016y[0]
+          37      613  demux 1:4 x4b                                  dma_trig_mtx.sv:17 ~10017y[0]
+          44      657  mux with constant input = and gate             dma_trig_mtx.sv:17 ~mux#6100[0]
+         108      765  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10042y[0]
+          99      864  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10045y[3]
+          52      916  bwmux                                          dma_trig_mtx.sv:17 ~10052y[7]
+          75      991  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6068[7]
+         108     1099  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10092y[3]
+          99     1198  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10095y[3]
+          52     1250  bwmux                                          dma_trig_mtx.sv:17 ~10102y[3]
+          75     1325  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6031[3]
+         108     1434  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10126y[3]
+          99     1532  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10129y[3]
+          52     1585  bwmux                                          dma_trig_mtx.sv:17 ~10136y[3]
+          72     1656  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 u_tmx.n_ti[3]
+         105     1761  bmux 4:1 x4b                                   dma_trig_mtx.sv:18 ~10201y[3]
+          26     1787  eq 4b                                          dma_trig_mtx.sv:18 ~10204y
+           7     1794  complex gate (AOI/OAI)                         dma_trig_mtx.sv:18 (internal)
+          15     1809  logic_not x1                                   dma_trig_mtx.sv:20 ~10212y
+          52     1861  mux2                                           dma_trig_mtx.sv:20 ~10213y
+          26     1887  AND-tree x3 (re-balanced chain)                dma_trig_mtx.sv:21 ~10458y[0]
+          38     1925  setup / output delay                          
+
+ #46  u_tmx.a_src_sel[8] (reg) -> g_ch[1].u_ch.tm_src_err (reg)   arrival 1,887 ps  required 2,962 ps  slack +1075 ps   [42 gate levels, 27 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         197      197  launch: reg u_tmx.a_src_sel                                      
+          93      290  not                                                               ~10006y[0]
+          94      384  alu 9b (const operand)                         dma_trig_mtx.sv:33 ~alu#27908[8]
+         131      514  XOR-tree x3 (re-balanced chain)                                   ~xor#27912
+           7      521  complex gate (AOI/OAI)                                            (internal)
+          45      566  reduce_or x2                                                      ~10007y
+          10      576  mux of constants                               dma_trig_mtx.sv:17 ~10016y[0]
+          37      613  demux 1:4 x4b                                  dma_trig_mtx.sv:17 ~10017y[0]
+          44      657  mux with constant input = and gate             dma_trig_mtx.sv:17 ~mux#6100[0]
+         108      765  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10042y[0]
+          99      864  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10045y[3]
+          52      916  bwmux                                          dma_trig_mtx.sv:17 ~10052y[7]
+          75      991  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6068[7]
+         108     1099  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10092y[3]
+          99     1198  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10095y[3]
+          52     1250  bwmux                                          dma_trig_mtx.sv:17 ~10102y[3]
+          75     1325  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 ~mux#6031[3]
+         108     1434  bmux 4:1 x4b                                   dma_trig_mtx.sv:17 ~10126y[3]
+          99     1532  alu 4b (const operand)                         dma_trig_mtx.sv:17 ~10129y[3]
+          52     1585  bwmux                                          dma_trig_mtx.sv:17 ~10136y[3]
+          72     1656  priority-mux x4 (AND-OR restructured)          dma_trig_mtx.sv:17 u_tmx.n_ti[3]
+         105     1761  bmux 4:1 x4b                                   dma_trig_mtx.sv:18 ~10348y[3]
+          26     1787  eq 4b                                          dma_trig_mtx.sv:18 ~10351y
+           7     1794  complex gate (AOI/OAI)                         dma_trig_mtx.sv:18 (internal)
+          15     1809  logic_not x1                                   dma_trig_mtx.sv:20 ~10359y
+          52     1861  mux2                                           dma_trig_mtx.sv:20 ~10360y
+          26     1887  AND-tree x3 (re-balanced chain)                dma_trig_mtx.sv:21 ~10458y[1]
+          38     1925  setup / output delay                          
+
+ #47  g_ch[0].u_ch.u_weng.u_q.rp[3] (reg) -> g_ch[0].u_ch.u_fifo_a.r0_tag[0] (reg)   arrival 1,685 ps  required 2,962 ps  slack +1277 ps   [42 gate levels, 15 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         120      120  launch: reg g_ch[0].u_ch.u_weng.u_q.rp                           
+         220      340  memory g_ch[0].u_ch.u_weng.u_q.mem 10x19 (flop dma_fifo_ff.sv:25  g_ch[0].u_ch.u_weng.h_size[0
+          78      418  shl const<<3b (decoder, 2 levels)              dma_ch_rdeng.sv:10 g_ch[0].u_ch.u_weng.bsz[0]
+          70      488  alu 3b (const operand)                         dma_ch_rdeng.sv:11 ~4548y[2]
+          29      517  AND-tree x2                                                       ~4550y[2]
+         136      653  alu 3b                                         dma_ch_rdeng.sv:11 ~4551y[2]
+          65      718  priority-mux x3 (AND-OR restructured)          dma_ch_rdeng.sv:11 ~4553[2]
+          29      747  AND-tree x2                                                       ~4555y[2]
+         141      888  alu 4b                                         dma_ch_rdeng.sv:11 ~4556y[2]
+         140     1028  alu 9b                                         dma_ch_rdeng.sv:11 ~alu#29575[8]
+          34     1062  OR-tree x2 (re-balanced chain)                                    ~or#29581
+         186     1248  priority-mux x4 (AND-OR restructured)          dma_ch_rdeng.sv:10 g_ch[0].u_ch.fb_rn[1]
+          65     1313  shl const<<4b (decoder, 2 levels)              dma_ch_rdeng.sv:14 ~4584y[0]
+         140     1453  alu 8b (const operand)                         dma_ch_rdeng.sv:14 ~4585y[6]
+         161     1614  shl 8b by 3b (3 mux levels)                    dma_ch_rdeng.sv:14 g_ch[0].u_ch.fb_rtag[0]
+          71     1685  register input (enable mux) (sync reset)       dma_ch_fifo.sv:180 (internal)
+          38     1723  setup / output delay                          
+
+ #48  g_ch[1].u_ch.u_weng.u_q.rp[2] (reg) -> g_ch[1].u_ch.u_fifo_a.r0_tag[0] (reg)   arrival 1,685 ps  required 2,962 ps  slack +1277 ps   [42 gate levels, 15 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         120      120  launch: reg g_ch[1].u_ch.u_weng.u_q.rp                           
+         220      340  memory g_ch[1].u_ch.u_weng.u_q.mem 10x19 (flop dma_fifo_ff.sv:25  g_ch[1].u_ch.u_weng.h_size[0
+          78      418  shl const<<3b (decoder, 2 levels)              dma_ch_rdeng.sv:10 g_ch[1].u_ch.u_weng.bsz[0]
+          70      488  alu 3b (const operand)                         dma_ch_rdeng.sv:11 ~8944y[2]
+          29      517  AND-tree x2                                                       ~8946y[2]
+         136      653  alu 3b                                         dma_ch_rdeng.sv:11 ~8947y[2]
+          65      718  priority-mux x3 (AND-OR restructured)          dma_ch_rdeng.sv:11 ~8949[2]
+          29      747  AND-tree x2                                                       ~8951y[2]
+         141      888  alu 4b                                         dma_ch_rdeng.sv:11 ~8952y[2]
+         140     1028  alu 9b                                         dma_ch_rdeng.sv:11 ~alu#31105[8]
+          34     1062  OR-tree x2 (re-balanced chain)                                    ~or#31111
+         186     1248  priority-mux x4 (AND-OR restructured)          dma_ch_rdeng.sv:10 g_ch[1].u_ch.fb_rn[0]
+          65     1313  shl const<<4b (decoder, 2 levels)              dma_ch_rdeng.sv:14 ~8980y[0]
+         140     1453  alu 8b (const operand)                         dma_ch_rdeng.sv:14 ~8981y[6]
+         161     1614  shl 8b by 3b (3 mux levels)                    dma_ch_rdeng.sv:14 g_ch[1].u_ch.fb_rtag[0]
+          71     1685  register input (enable mux) (sync reset)       dma_ch_fifo.sv:180 (internal)
+          38     1723  setup / output delay                          
+
+ #49  g_ch[0].u_ch.u_weng.u_q.rp[3] (reg) -> g_ch[0].u_ch.u_weng.u_q.cnt[2] (reg)   arrival 1,684 ps  required 2,962 ps  slack +1278 ps   [43 gate levels, 16 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         120      120  launch: reg g_ch[0].u_ch.u_weng.u_q.rp                           
+         220      340  memory g_ch[0].u_ch.u_weng.u_q.mem 10x19 (flop dma_fifo_ff.sv:25  g_ch[0].u_ch.u_weng.h_size[0
+          78      418  shl const<<3b (decoder, 2 levels)              dma_ch_rdeng.sv:10 g_ch[0].u_ch.u_weng.bsz[0]
+          70      488  alu 3b (const operand)                         dma_ch_rdeng.sv:11 ~4548y[2]
+          29      517  AND-tree x2                                                       ~4550y[2]
+         136      653  alu 3b                                         dma_ch_rdeng.sv:11 ~4551y[2]
+          65      718  priority-mux x3 (AND-OR restructured)          dma_ch_rdeng.sv:11 ~4553[2]
+          29      747  AND-tree x2                                                       ~4555y[2]
+         141      888  alu 4b                                         dma_ch_rdeng.sv:11 ~4556y[2]
+         140     1028  alu 9b                                         dma_ch_rdeng.sv:11 ~alu#29575[8]
+          34     1062  OR-tree x2 (re-balanced chain)                                    ~or#29581
+         186     1248  priority-mux x4 (AND-OR restructured)          dma_ch_rdeng.sv:10 g_ch[0].u_ch.fb_rn[0]
+         140     1388  alu 9b                                         dma_ch_rdeng.sv:13 ~alu#31697[8]
+          37     1425  reduce_or x2                                                      g_ch[0].u_ch.u_weng.last_bea
+          37     1462  AND-tree x3 (re-balanced chain)                dma_fifo_ff.sv:30  g_ch[0].u_ch.u_weng.u_q.do_p
+         222     1684  macc +3 addend(s) -> 4b                        dma_fifo_ff.sv:50  ~4515y[2]
+          38     1722  setup / output delay                          
+
+ #50  g_ch[1].u_ch.u_weng.u_q.rp[2] (reg) -> g_ch[1].u_ch.u_weng.u_q.cnt[2] (reg)   arrival 1,684 ps  required 2,962 ps  slack +1278 ps   [43 gate levels, 16 operators]
+       delay  arrival  operator / arc                                 RTL                to
+         120      120  launch: reg g_ch[1].u_ch.u_weng.u_q.rp                           
+         220      340  memory g_ch[1].u_ch.u_weng.u_q.mem 10x19 (flop dma_fifo_ff.sv:25  g_ch[1].u_ch.u_weng.h_size[0
+          78      418  shl const<<3b (decoder, 2 levels)              dma_ch_rdeng.sv:10 g_ch[1].u_ch.u_weng.bsz[0]
+          70      488  alu 3b (const operand)                         dma_ch_rdeng.sv:11 ~8944y[2]
+          29      517  AND-tree x2                                                       ~8946y[2]
+         136      653  alu 3b                                         dma_ch_rdeng.sv:11 ~8947y[2]
+          65      718  priority-mux x3 (AND-OR restructured)          dma_ch_rdeng.sv:11 ~8949[2]
+          29      747  AND-tree x2                                                       ~8951y[2]
+         141      888  alu 4b                                         dma_ch_rdeng.sv:11 ~8952y[2]
+         140     1028  alu 9b                                         dma_ch_rdeng.sv:11 ~alu#31105[8]
+          34     1062  OR-tree x2 (re-balanced chain)                                    ~or#31111
+         186     1248  priority-mux x4 (AND-OR restructured)          dma_ch_rdeng.sv:10 g_ch[1].u_ch.fb_rn[0]
+         140     1388  alu 9b                                         dma_ch_rdeng.sv:13 ~alu#31200[8]
+          37     1425  reduce_or x2                                                      g_ch[1].u_ch.u_weng.last_bea
+          37     1462  AND-tree x3 (re-balanced chain)                dma_fifo_ff.sv:30  g_ch[1].u_ch.u_weng.u_q.do_p
+         222     1684  macc +3 addend(s) -> 4b                        dma_fifo_ff.sv:50  ~8911y[2]
+          38     1722  setup / output delay                          
+
+----------------------------------------------------------------------------------------------------
+ Suggested RTL changes (rule-based, from the critical paths; rtlq does not edit the design)
+   - Arithmetic operators in series @ dma_lpi.sv:179, dma_ch_agen.sv:152, dma_ch_agen.sv:288: 9 arithmetic operators in series (eq 4b, alu 10b, alu 10b) take 36% of the path.
+     -> compare / combine the operands in parallel (carry-save)
+   - Deep control logic over many lines @ dma_lpi.sv:179, dma_unit.sv:235, dma_unit.sv:241: 23 logic operators over 24 RTL lines are evaluated one after the other (58% of the path).
+     -> registered flags / one-hot state / earlier decisions, latency +
+   - Deep control logic over many lines @ dma_channel.sv:1050, dma_channel.sv:860, dma_channel.sv:1052-1053: 18 logic operators over 20 RTL lines are evaluated one after the other (60% of the path).
+     -> registered flags / one-hot state / earlier decisions, latency +
+   - Arithmetic operators in series @ dma_channel.sv:1053, dma_ch_agen.sv:152, dma_ch_agen.sv:288: 8 arithmetic operators in series (alu 8b, alu 10b, alu 10b) take 38% of the path.
+     -> compare / combine the operands in parallel (carry-save)
+----------------------------------------------------------------------------------------------------
+ Warnings / RTL quality issues
+   - <repo>/RTL/DMA-Controller/rtl/ch/dma_channel.sv:858: Warning: shift count of '10' overflows 1-bit operand [-Wshift-count-overflow]
+   - <repo>/RTL/DMA-Controller/rtl/ch/dma_ch_regs.sv:224: Warning: asynchronous load value missing for variable '\g_ch[0].u_ch.u_regs.$188.rt'
+   - <repo>/RTL/DMA-Controller/rtl/ch/dma_ch_regs.sv:224: Warning: asynchronous load value missing for variable '\g_ch[1].u_ch.u_regs.$188.rt'
+   - <repo>/RTL/DMA-Controller/rtl/ch/dma_ch_trig.sv:71: Warning: asynchronous load value missing for variable '\g_ch[0].u_ch.u_tsrc.$44.t'
+   - <repo>/RTL/DMA-Controller/rtl/ch/dma_ch_trig.sv:71: Warning: asynchronous load value missing for variable '\g_ch[0].u_ch.u_tdes.$44.t'
+   - <repo>/RTL/DMA-Controller/rtl/ch/dma_ch_trig.sv:71: Warning: asynchronous load value missing for variable '\g_ch[1].u_ch.u_tsrc.$44.t'
+   - <repo>/RTL/DMA-Controller/rtl/ch/dma_ch_trig.sv:71: Warning: asynchronous load value missing for variable '\g_ch[1].u_ch.u_tdes.$44.t'
+   - <repo>/RTL/DMA-Controller/rtl/ch/dma_channel.sv:472: Warning: asynchronous load value missing for variable '\g_ch[0].u_ch.$416.rst_en'
+   - <repo>/RTL/DMA-Controller/rtl/ch/dma_channel.sv:472: Warning: asynchronous load value missing for variable '\g_ch[0].u_ch.$416.lnk_en'
+   - <repo>/RTL/DMA-Controller/rtl/ch/dma_channel.sv:472: Warning: asynchronous load value missing for variable '\g_ch[0].u_ch.$416.sdone'
+   - <repo>/RTL/DMA-Controller/rtl/ch/dma_channel.sv:472: Warning: asynchronous load value missing for variable '\g_ch[1].u_ch.$416.rst_en'
+   - <repo>/RTL/DMA-Controller/rtl/ch/dma_channel.sv:472: Warning: asynchronous load value missing for variable '\g_ch[1].u_ch.$416.lnk_en'
+   - <repo>/RTL/DMA-Controller/rtl/ch/dma_channel.sv:472: Warning: asynchronous load value missing for variable '\g_ch[1].u_ch.$416.sdone'
+   - <repo>/RTL/DMA-Controller/rtl/ch/dma_channel.sv:691: Warning: asynchronous load value missing for variable '\g_ch[0].u_ch.$534.n1'
+   - <repo>/RTL/DMA-Controller/rtl/ch/dma_channel.sv:691: Warning: asynchronous load value missing for variable '\g_ch[0].u_ch.$534.n2'
+----------------------------------------------------------------------------------------------------
+ Runtime  word: frontend 11.12s graph 0.47s STA 0.72s (106696 nodes) | sog: frontend 11.12s graph 1.38s STA 1.44s (218425 nodes)
+ Total wall time 28.82s; JSON: <repo>\validation\dma_bench\rtlq_nangate45.json
+

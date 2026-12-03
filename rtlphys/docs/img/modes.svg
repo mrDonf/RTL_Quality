@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="466" viewBox="0 0 900 466" xml:space="preserve" role="img">
+<title>rtlphys: choosing a run mode</title>
+<defs><marker id="h" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0.5 L10,5 L0,9.5 z" fill="#000"/></marker></defs>
+<style>
+text { font-family: 'DejaVu Sans Mono', Menlo, Consolas, 'Liberation Mono', monospace; font-size: 13px; fill: #000; white-space: pre; }
+.b { font-weight: bold; }
+.s { fill: #fff; stroke: #000; stroke-width: 1.4; }
+.k { fill: #fff; stroke: #000; stroke-width: 3; }
+.d { fill: #fff; stroke: #000; stroke-width: 1.4; stroke-dasharray: 6 4; }
+.g { fill: none; stroke: #000; stroke-width: 1; stroke-dasharray: 2 3; }
+.a { fill: none; stroke: #000; stroke-width: 1.4; }
+.ad { stroke-dasharray: 6 4; }
+.sm { font-size: 12px; }
+.lb { font-size: 12px; paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; }
+.it { font-style: italic; }
+</style>
+<rect width="900" height="466" fill="#fff"/>
+<rect x="300" y="20" width="300" height="33" rx="10" class="s"/>
+<text x="450" y="40.5" text-anchor="middle" class="b">What is the run for?</text>
+<polygon points="264,83 636,83 650,108 636,133 264,133 250,108" class="s"/>
+<text x="450" y="103.5" text-anchor="middle" class="b">Need an absolute Fmax</text>
+<text x="450" y="120.5" text-anchor="middle">(sign-off budget, spec)?</text>
+<polyline points="450,53 450,83" class="a" marker-end="url(#h)"/>
+<rect x="640" y="173" width="240" height="84" rx="0" class="k"/>
+<text x="760" y="193.5" text-anchor="middle" class="b">--mode fmax</text>
+<text x="760" y="210.5" text-anchor="middle">SOG + ABC/repair_timing</text>
+<text x="760" y="227.5" text-anchor="middle">ensemble, calibrated</text>
+<text x="760" y="244.5" text-anchor="middle">slowest</text>
+<polyline points="650,108 760,108 760,173" class="a" marker-end="url(#h)"/>
+<text x="754" y="102" text-anchor="end" class="lb">yes</text>
+<polygon points="284,173 616,173 630,198 616,223 284,223 270,198" class="s"/>
+<text x="450" y="193.5" text-anchor="middle" class="b">Need the critical-path</text>
+<text x="450" y="210.5" text-anchor="middle">ranking (timing)?</text>
+<polyline points="450,133 450,173" class="a" marker-end="url(#h)"/>
+<text x="456" y="157" text-anchor="start" class="lb">no</text>
+<rect x="20" y="263" width="260" height="67" rx="0" class="k"/>
+<text x="150" y="283.5" text-anchor="middle" class="b">--mode rank (default)</text>
+<text x="150" y="300.5" text-anchor="middle">SOG + repair_design</text>
+<text x="150" y="317.5" text-anchor="middle">paths, congestion, period</text>
+<polyline points="270,198 150,198 150,263" class="a" marker-end="url(#h)"/>
+<text x="156" y="192" text-anchor="start" class="lb">yes</text>
+<rect x="320" y="263" width="260" height="67" rx="0" class="k"/>
+<text x="450" y="283.5" text-anchor="middle" class="b">--mode congestion</text>
+<text x="450" y="300.5" text-anchor="middle">SOG, no repair</text>
+<text x="450" y="317.5" text-anchor="middle">heat map only, fastest</text>
+<polyline points="450,223 450,263" class="a" marker-end="url(#h)"/>
+<text x="456" y="247" text-anchor="start" class="lb">no</text>
+<rect x="20" y="364" width="860" height="33" rx="10" class="s"/>
+<text x="450" y="384.5" text-anchor="middle" class="b">Every mode: congestion heat map, RTL cross-probing, STA bundle, desktop app, LLM review</text>
+<polyline points="450,330 450,364" class="a" marker-end="url(#h)"/>
+<polyline points="150,330 150,364" class="a" marker-end="url(#h)"/>
+<polyline points="760,257 760,364" class="a" marker-end="url(#h)"/>
+<rect x="20" y="427" width="34" height="18" rx="6" class="s"/>
+<text x="62" y="440" text-anchor="start" class="sm">input / output</text>
+<polygon points="193.2,427 213.2,427 220.2,436 213.2,445 193.2,445 186.2,436" class="s"/>
+<text x="228.2" y="440" text-anchor="start" class="sm">decision</text>
+<rect x="308.6" y="427" width="34" height="18" rx="0" class="k"/>
+<text x="350.6" y="440" text-anchor="start" class="sm">run mode</text>
+</svg>

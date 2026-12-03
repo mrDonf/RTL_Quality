@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+**New companion tool `rtlphys/` (physically aware prediction for sub-10 nm nodes).** Yosys builds a
+bit-level operator graph of the RTL (SOG; AIG / XAG / AIMG variants; no technology mapping), each
+gate bound 1:1 to a standard cell; OpenROAD makes an automatic floorplan; DREAMPlace places it
+and measures routing demand (RUDY); OpenROAD `repair_design` applies the slew/fanout targets of a
+synthesised netlist; OpenSTA times it with placement parasitics and again with zero wire RC (wire
+share per clock and per path). A per-view calibration fitted on full OpenROAD-flow-scripts runs
+turns the measurement into a prediction (`--netlist sog,abc:timing` ensemble: 9.8 % leave-one-out
+error on gcd / aes / I2C / DMA, ASAP7). Congestion hot bins and critical paths are mapped to RTL lines;
+netlist + SPEF + SDF + SDC are exported for any timer. Desktop app (`rtlphys gui`) and a Claude
+review agent (`rtlphys review`, optional checks by re-running the flow on a patched copy of the
+RTL). See `rtlphys/README.md`.
+
+**rtlphys: run modes, NanGate45, DMA benchmark.** `--mode congestion | rank | fmax` chooses the
+netlist views and the repair level for the purpose of the run (default `rank`: SOG +
+`repair_design`); `--threads`; a `nangate45` platform; the desktop app's run form has the mode.
+`rtlphys/docs/benchmark_dma.md` compares rtlq and rtlphys (NanGate45, ASAP7, 8 threads) with a
+Vivado implementation of the DMA controller; result summaries in `rtlphys/benchmarks/dma_top/`.
+`rtlphys/docs/flow.md` describes every step of the flow, with diagrams.
+
 **Desktop application (`rtlq gui`, standalone `rtlq.exe`).** A native window (pywebview: WebView2 /
 WebKit, no web server, no network port) with a Reg2Reg graph, an operator graph per endpoint or
 register pair, path tables, the slack-annotated source and the suggestions; native file / save

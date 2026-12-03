@@ -23,3 +23,10 @@ Thumbs.db
 /validation/
 /RTL/
 /third_party/
+
+# Vivado run artefacts in the working directory
+.Xil/
+clockInfo.txt
+dfx_runtime.txt
+*.jou
+vivado*.log

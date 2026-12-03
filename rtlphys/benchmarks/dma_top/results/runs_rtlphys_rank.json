@@ -1,0 +1,86 @@
+[
+ {
+  "tool": "rtlphys",
+  "tech": "nangate45",
+  "spec": "mode=rank",
+  "view": "sog_nr",
+  "runtime_s": 118.6,
+  "stage_s": {
+   "netlist": 49.95,
+   "floorplan": 3.8,
+   "placement": 36.77,
+   "sta": 24.34,
+   "total": 117.26
+  },
+  "cells": 107732,
+  "period_min": 44.82,
+  "unit": "ns",
+  "congestion": {
+   "threshold": 0.473,
+   "relative": true,
+   "mean": 0.219,
+   "p95": 0.439,
+   "max": 0.683,
+   "overflow_bins": 0,
+   "overflow_bins_pct": 0.0,
+   "hot_bins": 123,
+   "cells_in_hotspots": 4432,
+   "kind": "none"
+  },
+  "hpwl_um": 1105068.88,
+  "groups_from": "rtlphys_nangate45_mode-rank/endpoints_sog_nr/rtlphys_endpoints.tsv"
+ },
+ {
+  "tool": "rtlphys",
+  "tech": "nangate45",
+  "spec": "mode=rank",
+  "view": "prediction",
+  "runtime_s": 118.6,
+  "period_min": 44.82,
+  "unit": "ns",
+  "calibrated": false,
+  "loo_pct": null
+ },
+ {
+  "tool": "rtlphys",
+  "tech": "asap7",
+  "spec": "mode=rank",
+  "view": "sog_nr",
+  "runtime_s": 139.9,
+  "stage_s": {
+   "netlist": 58.06,
+   "floorplan": 5.02,
+   "placement": 37.66,
+   "sta": 34.98,
+   "total": 138.58
+  },
+  "cells": 116895,
+  "period_min": 21087.52,
+  "unit": "ps",
+  "congestion": {
+   "threshold": 0.399,
+   "relative": true,
+   "mean": 0.184,
+   "p95": 0.372,
+   "max": 0.644,
+   "overflow_bins": 0,
+   "overflow_bins_pct": 0.0,
+   "hot_bins": 123,
+   "cells_in_hotspots": 4552,
+   "kind": "none"
+  },
+  "hpwl_um": 369602.487,
+  "groups_from": "rtlphys_asap7_mode-rank/endpoints_sog_nr/rtlphys_endpoints.tsv"
+ },
+ {
+  "tool": "rtlphys",
+  "tech": "asap7",
+  "spec": "mode=rank",
+  "view": "prediction",
+  "runtime_s": 139.9,
+  "period_min": 21087.52,
+  "unit": "ps",
+  "calibrated": false,
+  "loo_pct": null
+ }
+]

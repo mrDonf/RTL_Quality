@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>rtlphys</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand">rtlphys</div>
+  <span id="designChip" class="chip">no run loaded</span>
+  <span id="predChip" class="chip pred" hidden></span>
+  <div class="grow"></div>
+  <button id="btnNew">New run</button>
+  <button id="btnOpen">Open result…</button>
+  <select id="recent" title="Recent results"><option value="">Recent…</option></select>
+</header>
+<nav id="tabs">
+  <button class="tab active" data-tab="overview">Overview</button>
+  <button class="tab" data-tab="layout">Layout &amp; congestion</button>
+  <button class="tab" data-tab="paths">Critical paths</button>
+  <button class="tab" data-tab="rtl">RTL</button>
+  <button class="tab" data-tab="review">LLM review</button>
+  <button class="tab" data-tab="run">Run</button>
+</nav>
+<main>
+  <section id="v-overview" class="view active">
+    <div id="empty" class="empty">Open a <code>result.json</code> of an rtlphys run, or start a new run.</div>
+    <div id="overview"></div>
+  </section>
+
+  <section id="v-layout" class="view">
+    <div class="split">
+      <div class="pane-main">
+        <div class="toolbar">
+          <label>Map <select id="mapKind">
+            <option value="max">Routing demand (max H/V)</option>
+            <option value="h">Horizontal demand</option>
+            <option value="v">Vertical demand</option>
+            <option value="pin">Pin density</option>
+          </select></label>
+          <label><input type="checkbox" id="relScale"> scale to the map maximum</label>
+          <label><input type="checkbox" id="showPath" checked> critical path</label>
+          <span id="hoverInfo" class="muted"></span>
+        </div>
+        <div class="canvas-wrap"><canvas id="heat"></canvas></div>
+        <div class="legend"><span>0</span><div class="ramp"></div><span>1.0 = capacity</span><span class="over">&gt;1 overflow</span></div>
+      </div>
+      <aside class="pane-side">
+        <h3>Selected bin</h3>
+        <div id="binInfo" class="muted">Click a bin to see the RTL lines whose cells sit there.</div>
+        <h3>RTL lines in congested bins</h3>
+        <div id="congLines"></div>
+      </aside>
+    </div>
+  </section>
+
+  <section id="v-paths" class="view">
+    <div class="split">
+      <div class="pane-main scroll">
+        <table id="pathTable" class="grid">
+          <thead><tr><th>#</th><th>slack</th><th>cell</th><th>wire RC</th><th>wire impact</th><th>levels</th><th>span µm</th><th>start → end</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <aside class="pane-side scroll"><div id="pathDetail" class="muted">Select a path.</div></aside>
+    </div>
+  </section>
+
+  <section id="v-rtl" class="view">
+    <div class="split rtl">
+      <aside class="pane-files scroll"><div id="fileList"></div></aside>
+      <div class="pane-main">
+        <div class="toolbar"><span id="srcName" class="mono"></span><div class="grow"></div>
+          <span class="key crit">on critical path</span><span class="key cong">in congestion hotspot</span>
+          <button id="btnEditor">Open in editor</button></div>
+        <div id="code" class="code scroll"></div>
+      </div>
+      <aside class="pane-side scroll"><div id="lineInfo" class="muted">Click a highlighted line.</div></aside>
+    </div>
+  </section>
+
+  <section id="v-review" class="view">
+    <div class="toolbar">
+      <button id="btnReview">Run LLM review</button>
+      <label><input type="checkbox" id="allowRuns"> let the agent check ideas by re-running the flow</label>
+      <label>effort <select id="effort"><option>medium</option><option selected>high</option><option>xhigh</option></select></label>
+      <button id="btnPrompt">Copy prompt for another LLM</button>
+      <span id="reviewStatus" class="muted"></span>
+    </div>
+    <div id="review" class="scroll"></div>
+  </section>
+
+  <section id="v-run" class="view">
+    <form id="runForm" class="form">
+      <div class="row"><label>RTL files</label><input id="fFiles" placeholder="pick files…" readonly><button type="button" id="pickFiles">…</button></div>
+      <div class="row"><label>or file list (-f)</label><input id="fList" placeholder="design.f"><button type="button" id="pickList">…</button></div>
+      <div class="row"><label>Top module</label><input id="fTop"></div>
+      <div class="row"><label>Clock period</label><input id="fPeriod" placeholder="400ps, 0.5ns, 2GHz"><label class="inl">or SDC</label><input id="fSdc"><button type="button" id="pickSdc">…</button></div>
+      <div class="row"><label>Mode</label><select id="fMode"><option value="congestion">congestion: heat map only (fastest, no repair)</option><option value="rank" selected>rank: critical paths + congestion + calibrated period (default)</option><option value="fmax">fmax: ensemble SOG + ABC/repair_timing (slowest)</option></select></div>
+      <div class="row"><label>Netlist view</label><select id="fNet"><option value="">from mode</option><option value="sog">SOG</option><option value="aig">AIG</option><option value="xag">XAG</option><option value="aimg">AIMG</option><option value="abc">ABC cut map (reference)</option></select>
+        <label class="inl">utilization</label><input id="fUtil" value="0.6" size="4"><label class="inl">aspect ratio</label><input id="fAr" value="1" size="4">
+        <label class="inl"><input type="checkbox" id="fGrt"> global route</label></div>
+      <div class="row"><label>Output folder</label><input id="fOut" placeholder="(default: runs/&lt;top&gt;)"><button type="button" id="pickOut">…</button></div>
+      <div class="row"><label></label><button type="submit" id="btnRun">Run flow</button><span id="runStatus" class="muted"></span></div>
+    </form>
+    <pre id="runLog" class="log"></pre>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

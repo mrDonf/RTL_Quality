@@ -1,0 +1,36 @@
+{
+  "name": "nangate45",
+  "description": "NanGate FreePDK45 open cell library, typical corner (ORFS platform files)",
+  "node_nm": 45,
+  "platform_dir": "${ORFS_ROOT}/flow/platforms/nangate45",
+  "time_unit": "ns",
+  "tech_lef": "lef/NangateOpenCellLibrary.tech.lef",
+  "sc_lef": ["lef/NangateOpenCellLibrary.macro.mod.lef"],
+  "libs": {
+    "TT": ["lib/NangateOpenCellLibrary_typical.lib"]
+  },
+  "default_corner": "TT",
+  "site": "FreePDK45_38x28_10R_NP_162NW_34O",
+  "rc_tcl": "setRC.tcl",
+  "tracks_tcl": "make_tracks.tcl",
+  "io_layers": {"hor": "metal5", "ver": "metal6"},
+  "routing_layers": {"min": "metal2", "max": "metal10", "adjustment": 0.25},
+  "dont_use": ["TAPCELL_X1", "FILLCELL_X*", "AOI211_X1", "OAI211_X1"],
+  "tie": {"hi": ["LOGIC1_X1", "Z"], "lo": ["LOGIC0_X1", "Z"]},
+  "buffer": ["BUF_X1", "A", "Z"],
+  "pseudo_cells": {
+    "NOT":  ["INV_X1",   "A",  "ZN"],
+    "AND":  ["AND2_X1",  "A1", "A2", "ZN"],
+    "OR":   ["OR2_X1",   "A1", "A2", "ZN"],
+    "NAND": ["NAND2_X1", "A1", "A2", "ZN"],
+    "NOR":  ["NOR2_X1",  "A1", "A2", "ZN"],
+    "XOR":  ["XOR2_X1",  "A",  "B",  "Z"],
+    "XNOR": ["XNOR2_X1", "A",  "B",  "ZN"],
+    "MUX":  ["MUX2_X1",  "A",  "B",  "S",  "Z"]
+  },
+  "repair": {"max_transition": 0.20, "max_fanout": 24,
+             "note": "ns; about the same multiple of the FO4 delay as the ASAP7 targets"},
+  "default_utilization": 0.6,
+  "default_aspect_ratio": 1.0,
+  "core_margin_um": 2.0
+}

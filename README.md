@@ -30,6 +30,11 @@
 
 A step-by-step description of the flow, with diagrams, is in **[docs/flow.md](docs/flow.md)**.
 
+For nodes below 10 nm, where the wires decide a large part of the period, the companion tool
+**[rtlphys](rtlphys/README.md)** places a bit-level operator graph of the RTL with DREAMPlace,
+times it with OpenSTA (placement parasitics), maps congestion back to RTL lines, and adds a
+desktop app and a Claude review agent.
+
 ---
 
 ## 1. Overview
