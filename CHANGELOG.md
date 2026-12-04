@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+**Evaluation documented.** `docs/benchmarks/README.md` describes how rtlq was compared with full
+implementation flows (reference minimum period, endpoint name matching, every metric, how to repeat
+the comparison with your own flow); `asap7.md` now explains the OpenROAD reference, the stages
+compared and how to read the held-out I2C / DMA-350 results; `nangate45.md` gives the per-design
+results against Yosys + ABC + NLDM STA and the Vivado cross-check. The reference flows themselves
+are not part of the repository.
+
+**AI design assessment: `rtlq assess`.** After the report, an agent reads the report and the RTL and
+says whether the design is good for its clock target, why the critical paths are long, and where
+and how to change the RTL (rating, bottleneck analysis, improvements in priority order with a
+before / after sketch, path verdicts, quality issues, next steps). rtlq writes a bundle (report,
+paths with a `path_id`, the tool's own timing verdict in `facts.json`, the RTL with its include
+files and without comments, the answer schema) with a guide to reading the report and the RTL
+(`rtlq/prompts/assess_*.md`). Agents: Claude Code (`--agent claude`, Read / Grep / Glob only),
+OpenAI Codex (`--agent codex`, read-only sandbox), the Claude API (`--agent api`), or any LLM
+(`--agent prompt`, then `--answer`). Every location must exist in the design, a rating that
+contradicts the timing status is flagged, optimistic gains are marked, false / multicycle verdicts
+stay proposals; `--lang` for the language of the text, `--fail-below` as a quality gate.
+
 **ASAP7 technology, calibrated on OpenROAD.** `--tech asap7` (RVT, FF corner; `rtlq techgen
 --dont-use` skips the cells the synthesis flow may not use). The calibration is fitted on 86
 OpenROAD-flow-scripts runs (generated designs, the ORFS designs, 11 widely used public cores:

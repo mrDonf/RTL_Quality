@@ -53,7 +53,7 @@ The tool combines two parts:
 | Part | Role |
 |---|---|
 | **Deterministic engine** (software and scripts) | A Yosys front-end that only parses and elaborates the RTL, with **no** mapping onto a cell library. A bit-accurate timing graph. Operator delay models built from the **ASIC standard-cell delays** of a technology you supply. A complete STA. The engine computes every number. |
-| **LLM reasoning layer** (Claude) | Reads the RTL and the critical paths and adds what structural analysis cannot know: functional false and multicycle paths, places where the model is likely to be wrong, optimisation ideas, and RTL quality issues. The LLM's claims are **checked, quantified and kept advisory**: vague ones are rejected, the others are measured by a what-if STA run, and none of them changes the estimate until a human accepts it. It also **suggests RTL changes** (where, which technique, the expected effect, a before / after sketch of the lines to change) but never edits the design: the designer decides ("the LLM proposes, the tool checks"). |
+| **LLM reasoning layer** (Claude, Codex or any LLM) | Reads the RTL and the critical paths and adds what structural analysis cannot know: functional false and multicycle paths, places where the model is likely to be wrong, optimisation ideas, and RTL quality issues. The LLM's claims are **checked, quantified and kept advisory**: vague ones are rejected, the others are measured by a what-if STA run, and none of them changes the estimate until a human accepts it. It also **suggests RTL changes** (where, which technique, the expected effect, a before / after sketch of the lines to change) but never edits the design: the designer decides ("the LLM proposes, the tool checks"). |
 
 > **ASIC models only.** The engine and the LLM prompts reason exclusively with standard cells (INV,
 > NAND/NOR, AOI/OAI, XOR, MUX, full adder, DFF) and with arithmetic architectures built from them
@@ -73,7 +73,8 @@ The tool combines two parts:
 * **Timing exceptions:** false paths, multicycle paths, and disabling timing through cells or through
   a `file:line`, given on the command line or in a YAML file; bit-accurate signal patterns
   (`acc[3]`, `acc[15:8]`, `{a,b}`), all rules applied together as in SDC.
-* **Technologies:** NanGate45 and Sky130 HD built in (extracted from Liberty), plus `unit`
+* **Technologies:** NanGate45, Sky130 HD and ASAP7 built in (extracted from Liberty; ASAP7
+  calibrated on OpenROAD place and route), plus `unit`
   (FO4-normalised). `rtlq techgen` builds a technology file from any `.lib`, and every cell delay can
   be overridden.
 * **Calibration:** `rtlq calibrate` fits one delay factor per delay class (9 classes) to the timing
@@ -82,7 +83,9 @@ The tool combines two parts:
 * **Batch ranking:** `rtlq batch` analyses many RTL candidates in parallel and ranks them (timing pass@k).
 * **LLM:** a review whose exception claims are checked and kept advisory, with suggested RTL changes
   to shorten the critical path (`analyze --llm`); prompt/context export for any LLM or agent
-  (`context --with-prompt`) whose answer is read back with `--llm-answer`.
+  (`context --with-prompt`) whose answer is read back with `--llm-answer`; a design assessment by
+  Claude Code or Codex that reads the report and the RTL and says whether the design is good and
+  where to improve it (`rtlq assess`).
 * **Resources:** uses **at most 4 CPUs** by default (affinity mask, inherited by Yosys and the workers).
 * **Easy to install:** only Python is needed. Yosys and the SystemVerilog front-end ship as a
   WebAssembly wheel that behaves the same on Linux, macOS and Windows.
@@ -231,6 +234,7 @@ designs of `examples/bench` (14 % leave-one-out error); the ASAP7 one on 86 Open
 | Command | Flow |
 |---|---|
 | `rtlq analyze --llm` | The engine builds a context: a summary, the top-K paths as operator tables with `file:line`, and the line-numbered RTL with **comments removed** (a comment is not evidence, and a generated candidate could otherwise argue its own case); the system prompt marks the source as untrusted data. Claude answers against a JSON schema (structured output) with a verdict per path (real / false / multicycle), model caveats, **suggested RTL changes** (location, technique, expected gain, latency impact, before / after sketch; the tool never applies them) and quality issues. A false / multicycle verdict is only a **proposal**: it is rejected when its confidence is below 0.8, when it uses a wildcard, or when its signals are not that path's own start and end. The remaining ones are **quantified** by a what-if STA run on the same netlists, with the same calibration and on top of your own exceptions, and flagged when they cut the minimum period by more than 25%. They never change the estimate, the slack check (`--fail-on-violation`) or a ranking: the STA can measure what a false path would remove, not prove that it is false, so a human reviews them (`--llm-exceptions-out` writes them as an exceptions YAML) and passes the accepted ones with `--exceptions`. Any numeric adjustment from the caveats is capped at ±30% and also advisory. |
+| `rtlq assess` | Writes the report, the paths, the tool's own timing verdict and the RTL into a bundle with a guide to reading them, and has an agent (Claude Code or Codex, read-only; or the API) assess the design: a rating, why the critical paths are long, and the RTL changes in priority order. Locations, path ids and the rating are checked against the tool's results; see section 6.8. |
 | `rtlq context` | Exports the context as Markdown (`--with-prompt` adds the instructions and the answer schema) for use with any LLM or agent, without an API key; `rtlq analyze --llm-answer answer.json` reads the answer back through the same checks. |
 
 All prompts live in [`rtlq/prompts/`](rtlq/prompts/) (system prompts, user prompts, JSON schemas)
@@ -283,6 +287,8 @@ pip install -e ".[llm]"         # drop [llm] if you do not need the LLM layer; a
 |---|---|---|
 | `anthropic` SDK | `analyze --llm` | `pip install -e ".[llm]"` (the install scripts already do this) |
 | Claude API key | `analyze --llm` | `export ANTHROPIC_API_KEY=...` |
+| Claude Code CLI (`claude`) | `rtlq assess --agent claude` | [Claude Code](https://claude.com/claude-code), signed in |
+| Codex CLI (`codex`) | `rtlq assess --agent codex` | OpenAI Codex CLI, signed in |
 | Native Yosys | faster than the WASM build on very large designs | `export RTLQ_YOSYS=/usr/local/bin/yosys` (needs the slang plugin for `.sv`) |
 
 ### Environment variables
@@ -318,7 +324,10 @@ rtlq batch examples/bench --jobs 4 --csv ranking.csv
 # 5. LLM review + suggested RTL changes (needs ANTHROPIC_API_KEY)
 rtlq analyze examples/bench/ripple_add32.v --llm
 
-# 6. ASAP7 (calibrated on OpenROAD), the 20 most critical endpoint bits written to a CSV
+# 6. AI assessment: is the design good, where to improve the RTL (Claude Code; --agent codex for Codex)
+rtlq assess -f examples/sv_mac/mac.f --top mac_top --tech asap7 --clock 600 --lang en
+
+# 7. ASAP7 (calibrated on OpenROAD), the 20 most critical endpoint bits written to a CSV
 rtlq analyze -f examples/sv_mac/mac.f --top mac_top --tech asap7 --critical-paths 20 --paths-out top20.csv
 ```
 
@@ -330,6 +339,7 @@ rtlq analyze -f examples/sv_mac/mac.f --top mac_top --tech asap7 --critical-path
 |---|---|
 | `rtlq analyze` | Estimate the critical path of one design (main command) |
 | `rtlq batch` | Analyse and rank many designs in parallel (one file per design) |
+| `rtlq assess` | Analyse, then have an AI agent (Claude Code, Codex, Claude API or any LLM) assess the design from the report and the RTL and say where to improve it |
 | `rtlq context` | Export Markdown context / prompt for an LLM |
 | `rtlq techgen` | Build a technology file (cell delays) from a Liberty `.lib` |
 | `rtlq calibrate` | Calibrate the model against your synthesis results |
@@ -340,7 +350,7 @@ rtlq analyze -f examples/sv_mac/mac.f --top mac_top --tech asap7 --critical-path
 ### 6.2 `rtlq analyze`
 
 ```bash
-rtlq analyze [files...] [-f list.f] [--top TOP] [--tech nangate45|sky130hd|unit|file.yaml]
+rtlq analyze [files...] [-f list.f] [--top TOP] [--tech nangate45|sky130hd|asap7|unit|file.yaml]
              [--clock PS] [--html out.html] [--json out.json] [--llm] ...
 ```
 
@@ -414,8 +424,10 @@ rtlq 0.1.0 - synthesis-free RTL timing estimate
  Representations (cross-check)    : word-level 773 ps | bit-level SOG 696 ps   (agreement: good)
  Critical endpoint                : rb[0] -> zero   data path 538 ps, 15 gate levels
  Endpoints                        : 134 (0 violating, TNS 0 ps)   clocks: clk
+ Inventory                        : 101 FF bits
 -------------------------------------------------------------------------------------
- #1  rb[0] (reg) -> zero (reg)   arrival 735 ps  required 962 ps  slack +227 ps   [15 gate levels]
+ Top 1 critical paths (word-level operator model, one per endpoint signal)
+ #1  rb[0] (reg) -> zero (reg)   arrival 735 ps  required 962 ps  slack +227 ps   [15 gate levels, 4 operators]
        delay  arrival  operator / arc                     RTL                to
          197      197  launch: reg rb
          271      468  sshr 32b by 5b (5 mux levels)      alu32.v:15         ~sshr@alu32.v:15[1]
@@ -429,9 +441,11 @@ rtlq 0.1.0 - synthesis-free RTL timing estimate
 * **Expected error:** leave-one-out error of the calibration; use it as a practical confidence band.
 * **Representations:** the value of each representation on its own. If `agreement` is `poor`,
   review the design.
+* **Inventory:** flip-flop bits, and latches, memories, multipliers and dividers when there are any.
 * **Path table:** each row is one operator on the critical path, with its delay, the cumulative
   arrival, the `file:line` location and the driven signal. A `~` marks an internal net created by
-  the front-end.
+  the front-end. The table is on the scale of the word-level model (773 ps here); the headline is
+  the calibrated ensemble (726 ps), so the two differ by the calibration.
 * **JSON (`--json`):** `estimate` (minimum period, Fmax, worst slack / TNS / violating endpoints,
   `clocks` with the period, minimum period, Fmax and slack of each clock, `untimed_endpoints`,
   critical start/endpoint, expected error) and `results.<word|sog>` (`paths[]` with `steps[]`,
@@ -585,7 +599,70 @@ expected improvement, whether the latency changes, and a before / after sketch o
 change. rtlq never edits the design; apply the suggestions you accept and run the analysis again to
 measure them (or compare the two versions with `rtlq batch`).
 
-### 6.8 Using rtlq in an LLM RTL-generation pipeline
+### 6.8 AI assessment of a design (`rtlq assess`)
+
+`rtlq assess` runs the analysis, then has an AI agent read the report **and** the RTL and answer three
+questions: is this design good for its clock target, why are its critical paths long, and where and
+how should the RTL change. The agent reads files and suggests changes; it does not edit anything.
+
+```bash
+rtlq assess -f rtl.f --top core --clock 1000 --tech asap7                 # Claude Code (default)
+rtlq assess -f rtl.f --top core --clock 1000 --tech asap7 --agent codex   # OpenAI Codex
+rtlq assess design.sv --clock 800 --agent api --lang vi                   # Claude API, answer in Vietnamese
+rtlq assess design.sv --clock 800 --agent prompt                          # any other LLM: writes PROMPT.md ...
+rtlq assess design.sv --clock 800 --answer answer.json                    # ... and reads its JSON answer back
+rtlq assess -f rtl.f --top core --clock 1000 --quiet --fail-below acceptable   # quality gate in CI
+```
+
+**1. The bundle.** rtlq writes everything the assessor needs into one directory (`-o`, default
+`rtlq_assess_<top>/`):
+
+| File | Content |
+|---|---|
+| `TASK.md` | The role, a **guide to reading the rtlq report and the RTL**, and the task (from `rtlq/prompts/assess_*.md`) |
+| `facts.json` | The tool's own verdict: timing status against the model error (`meets`, `meets_within_error`, `fails_within_error`, `fails`), how much shorter the critical path must get, the operators that dominate the worst path, how wide the critical region is (outlier or wall of registers), inventory, defines |
+| `report.txt`, `paths.md` | The text report; the top paths as operator tables with a `path_id` and `file:line` |
+| `critical_paths.txt` | The most critical endpoint bits (`--critical-paths`, default 100) |
+| `suggestions.json` | The rule-based suggestions, for the agent to confirm, refine or reject |
+| `rtl/` | The sources and their `` `include `` files, comments removed, line numbers unchanged (`--keep-comments` keeps them) |
+| `answer_schema.json` | The JSON schema of the answer |
+
+The guide tells the agent in what order to read the files, what every number of the report means
+(word-model versus calibrated scale, gate levels, slack, expected error), how to follow a path into
+the RTL and what to ask about each operator on it, which RTL structures make paths long and their
+standard-cell remedies, how to estimate the gain of a change, what the model cannot see, and the
+rubric of the rating.
+
+**2. The agent.**
+
+| `--agent` | Runs | Access |
+|---|---|---|
+| `claude` (default) | Claude Code: `claude -p` in the bundle, structured output | only the Read, Grep and Glob tools; no shell, no edits, no MCP servers |
+| `codex` | OpenAI Codex: `codex exec` in the bundle, `--output-schema` | read-only sandbox |
+| `api` | The Claude API (`ANTHROPIC_API_KEY`), the bundle inlined in the prompt | no file access |
+| `prompt` | No call: `PROMPT.md` (the task and every file inlined) for any LLM or agent; `--answer` reads its JSON back | |
+
+`--model`, `--effort` and `--timeout` (default 1800 s) are passed to the agent; `--lang` sets the
+language of the text (`en`, `vi`, ... or a language name); identifiers and code stay as they are.
+`RTLQ_CLAUDE_CMD` / `RTLQ_CODEX_CMD` point to another executable.
+
+**3. The answer and its checks.** The agent answers with a rating (`good`, `acceptable`,
+`needs_improvement`, `poor`) and its reason, a summary, strengths, the bottleneck analysis, the RTL
+improvements in priority order (location, problem, technique, change, expected gain in percent of
+the path, latency impact, risk, before / after sketch), path verdicts, model caveats, quality issues
+and next steps. rtlq then checks it like every LLM output:
+
+* every `file:line` must exist in the design, otherwise the finding is discarded (and listed);
+* a gain above 60 % of a path without a new register is marked optimistic;
+* a rating that contradicts the timing status (`good` while failing) is flagged;
+* false / multicycle verdicts go through the checks and the what-if STA of the review
+  (section 3.7): they stay proposals and never change the estimate.
+
+The result is `assessment.md` (the report for the designer), `assessment.json`, the raw answer, a
+summary on the console, and `assessment` in `--json`. `--fail-below RATING` returns exit code 1
+when the rating is worse, for a quality gate.
+
+### 6.9 Using rtlq in an LLM RTL-generation pipeline
 
 ```bash
 # quality gate in CI: fail unless the design reaches 500 MHz
@@ -609,7 +686,11 @@ print(rep.estimate["nominal_min_period_ps"], rep.estimate["critical_endpoint"])
 
 rtlq was measured against real synthesis. The measurement flows (reference synthesis scripts, Vivado
 runs and their raw results) were run separately and are **not part of this repository**, which only
-contains the engine and the AI prompts. This section describes what was run and what was measured.
+contains the engine and the AI prompts. This section summarises what was run and what was measured;
+**[docs/benchmarks/](docs/benchmarks/README.md)** describes the method step by step (how the
+reference minimum period is defined, how endpoints are matched, every metric) and gives the
+complete results: [NanGate45 / Sky130 / Vivado](docs/benchmarks/nangate45.md) (per-design table)
+and [ASAP7 / OpenROAD](docs/benchmarks/asap7.md).
 
 ### 7.1 What was run
 
@@ -618,6 +699,7 @@ contains the engine and the AI prompts. This section describes what was run and 
 | **A. ASIC benchmarks** | Yosys `synth -booth` (Kogge-Stone carry logic), delay-oriented ABC mapping onto the cell library (`strash; balance; dch -f; map -D; topo; buffer -p; upsize; dnsize`), followed by an NLDM STA (delay/slew from the actual load, worst of rise/fall, DRV fixing with buffer trees when `max_capacitance` is exceeded). Libraries: NanGate45 typical and Sky130 HD tt_025C_1v80. | The 31 designs of `examples/bench`: adders, multipliers, MAC, divider, ALU, FSM, shifters, muxes, CRC, popcount, sort, and typical LLM coding styles (`for` loops, if/else-if chains, hand-written ripple adders, ...) |
 | **B. Real designs, held out** (not used for calibration) | Same ASIC flow as A, NanGate45 | DMA-350 ([mrDonf/DMA-Controller](https://github.com/mrDonf/DMA-Controller)), APB I2C ([mrDonf/I2C-Controller](https://github.com/mrDonf/I2C-Controller)), DDR4 controller ([mrDonf/DDR4-Memory-Controller](https://github.com/mrDonf/DDR4-Memory-Controller)), all written in SystemVerilog |
 | **C. Independent cross-check** | Vivado 2022.2 on Virtex-7 `xc7vx485tffg1761-2`: out-of-context `synth_design`, 2 ns clock; minimum period = requirement − slack of the worst path | The 31 benchmarks + the 3 real designs (register-to-register paths only) |
+| **D. Full ASIC flow** | OpenROAD-flow-scripts on ASAP7 (RVT, FF corner): synthesis, placement, CTS, global and detailed route; minimum period after CTS + global route, per-pin setup slack for the critical-path comparison | 86 designs (generated families, ORFS designs, public cores, the 31 benchmarks) for the ASAP7 calibration; I2C and DMA-350 held out |
 
 Metrics: Pearson R and Spearman ρ between predicted and reference periods; MAPE; per-endpoint
 arrival correlation (as in RTL-Timer); the rank of the reference critical endpoint in rtlq's
@@ -676,7 +758,7 @@ Rocket, OpenCores cores, SHA-256/512, an AXI crossbar) and the 31 benchmarks.
 | Designs of 10k cells and more | 52 | **10.7%** | +1.7% |
 | Real-world cores (ORFS + public) | 17 | 13.6% | +5.9% |
 | All designs | 86 | 14.6% | +4.5% |
-| Without calibration | 86 | 27% | |
+| Without calibration (word / SOG model) | 86 | 26.9% / 27.1% | |
 
 | Held out | rtlq | ORFS after synthesis | after CTS + global route | after detailed route | rtlq time / ORFS time |
 |---|---:|---:|---:|---:|---:|
@@ -745,12 +827,14 @@ RTL_Quality/
 │   ├── report.py            # text / HTML reports
 │   ├── advise.py            # rule-based RTL change suggestions from the critical paths (no LLM)
 │   ├── llm.py               # review, suggested RTL changes, context export (Claude or any LLM)
+│   ├── assess.py            # `rtlq assess`: bundle, tool facts, Claude Code / Codex / API agents, checks
 │   ├── cpu.py               # CPU budget (affinity + thread limits)
 │   ├── prompts/             # AI prompts: system/user prompts, JSON schemas
 │   └── tech/                # nangate45.yaml, sky130hd.yaml, asap7.yaml, unit.yaml
 ├── docs/
 │   ├── flow.md              # how the tool works, step by step, with diagrams
-│   ├── benchmarks/          # asap7.md: accuracy against OpenROAD (86 designs) and Vivado
+│   ├── benchmarks/          # how rtlq was evaluated: method (README.md), results against
+│   │                        #   OpenROAD / ASAP7 (asap7.md), NanGate45 / Sky130 / Vivado (nangate45.md)
 │   ├── img/                 # black-and-white flow diagrams (SVG)
 │   └── make_diagrams.py     # regenerates the diagrams
 ├── examples/

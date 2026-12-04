@@ -307,6 +307,7 @@ class DesignReport:
     suggestions: list = field(default_factory=list)   # rule-based RTL change suggestions (rtlq.advise)
     critical_paths: list = field(default_factory=list)  # --critical-paths N: one path per endpoint bit
     endpoint_bits: dict = field(default_factory=dict)   # --critical-paths: bit -> [slack, arrival, startpoint]
+    assessment: dict | None = None                      # `rtlq assess`: the agent's checked assessment
 
     def to_dict(self) -> dict:
         return {
@@ -316,7 +317,7 @@ class DesignReport:
             "suggestions": self.suggestions,
             "critical_paths": self.critical_paths,
             "endpoint_bits": self.endpoint_bits,
-            "llm": self.llm, "calibration": self.calibration,
+            "llm": self.llm, "calibration": self.calibration, "assessment": self.assessment,
         }
 
 

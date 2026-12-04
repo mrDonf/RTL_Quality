@@ -1,41 +1,84 @@
-# rtlq accuracy on ASAP7 (OpenROAD-flow-scripts reference)
+# rtlq compared with the OpenROAD full flow on ASAP7
 
-Reference: OpenROAD-flow-scripts, ASAP7 7.5-track RVT, BC (FF) corner, flat synthesis with timing-driven ABC, utilisation 60 %, register-to-register minimum period after CTS + global route (global-route parasitics). Clock target 0.75 x the raw rtlq estimate, so that synthesis and repair are pushed; the minimum period is period - worst setup slack over the register data pins.
+This page describes how rtlq was evaluated against a complete ASIC implementation flow (OpenROAD-flow-scripts, ASAP7) and what the comparison showed. The flow scripts, the RTL of the designs and the raw results are not part of this repository; the page describes them so that the numbers can be judged and the comparison repeated with your own flow (section 10).
 
 ## Summary
 
-* **86 designs** with an OpenROAD reference (38 generated, 6 ORFS designs, 11 public RTL cores, 31 small examples), 107 to 257,576 cells after placement.
-* **Minimum period, leave-one-out:** 14.6 % MAPE over all designs, **10.7 %** for the 52 designs of 10k cells and more (bias +1.7 %), 13.6 % for the 17 real-world cores (bias +5.9 %).
-* **Held-out designs** (never seen by the calibration): see section 5.
-* rtlq runs in seconds to a minute, the OpenROAD flow to global route in minutes to an hour.
+* **86 designs** with a full-flow reference: 38 generated designs in 10 families, the 6 ORFS example designs, 11 widely used public cores and the 31 small benchmarks of `examples/bench`, 107 to 257,576 cells after placement.
+* **Minimum clock period**, leave-one-out: **10.7 % mean absolute error** for the 52 designs of 10k cells and more (bias +1.7 %), 13.6 % for the 17 real-world cores, 14.6 % over all 86 designs; 27 % before calibration.
+* **Held-out designs** (never used by the calibration): DMA-350 +6 % against the reference after global route, I2C +30 %. The slowest register of the reference is rtlq's #1 (I2C) and #2 (DMA-350; #1 counting its identical channel instances as one); 65 % (I2C) and 90 % (DMA-350) of the 20 most critical registers after detailed route are also in rtlq's 20.
+* **Runtime:** rtlq takes seconds to a few minutes per design, the flow to global route minutes to over an hour (section 8).
 
-rtlq: `--tech asap7 --ignore-io`. Errors are **leave-one-out** (each design predicted by a calibration fitted on all the others), `error = rtlq / reference - 1`.
+## 1. How the comparison was made
 
-## How this calibration was built
+### 1.1 Reference: the OpenROAD full flow
 
-The general method is in [README section 3.6](../../README.md#36-step-5-calibration-and-ensemble). For ASAP7:
+| Item | Setting |
+|---|---|
+| Flow | OpenROAD-flow-scripts (ORFS): Yosys synthesis, floorplan, placement, clock-tree synthesis (CTS), global route (GRT), detailed route and parasitic extraction, with ORFS's timing repair after placement and CTS |
+| Platform | ASAP7, 7.5-track RVT cells, BC (fast) corner, the ORFS default |
+| Synthesis | Flat hierarchy, timing-driven ABC, Kogge-Stone adders with full / half-adder extraction |
+| Floorplan | Core utilisation 60 % (35 % for designs below 3k cells), I/O pins on the boundary |
+| Clock | One period for all clocks, set to 0.75 x rtlq's raw estimate, so that synthesis and repair work on timing; several clocks are asynchronous to each other |
+| Stages compared | **after synthesis** (mapped netlist, no placement, no repair), **after CTS + global route** (placed, repaired, global-route parasitics; the calibration reference) and **after detailed route** (extracted parasitics; run for the two held-out designs) |
+| Timing extracted | Setup slack of every register data pin; the 300 worst paths with their startpoints |
 
-1. **Cell delays.** `rtlq techgen` on the ASAP7 RVT FF Liberty files, without the cells ORFS may not use (`--dont-use "*x1p*_ASAP7* *xp*_ASAP7* SDF* ICG*"`); interconnect model `wire:` (square root of the fan-out), fan-out load in its own class, `arch.adder_ripple_frac: 0.1`.
-2. **Reference runs.** Every design through ORFS (synthesis, floorplan, placement, CTS, global route) at a clock of 0.75 x the raw rtlq estimate; minimum period = period - worst setup slack over the register data pins (asynchronous-reset recovery checks excluded). Runs whose timing was not valid (no clock found, failed step) were fixed and run again, not dropped.
-3. **Designs.** 86 designs: 38 generated families (MAC arrays, crossbars, FIR, ChaCha, sorters, register-file datapaths, DMA controllers, FFT, CRC, dividers) at several sizes, the 6 ORFS example designs, 11 public cores (sources and commits in [asap7_public_designs.md](asap7_public_designs.md)) and the 31 small benchmarks of `examples/bench`.
-4. **Weights.** Designs below 8k cells count 0.35 (their period is short, so a few gates move the error a lot) and the real-world cores (ORFS designs, public cores) count 2, so the factors follow real RTL rather than the generated families.
-5. **Fit.** `rtlq calibrate --truth truth.csv --tech asap7 --ignore-io --cache cache.json --embed rtlq/tech/asap7.yaml`: one factor per delay class for each representation, the wire size exponent, the ensemble weight, and the leave-one-out error reported below.
-6. **Held out.** I2C and DMA-350 were never in the calibration; they are the test of section 5.
+**Minimum period of the reference** = clock period - worst setup slack over the register data pins (register-to-register paths; inputs and outputs are not constrained). Recovery checks of asynchronous resets are excluded: before placement the reset net is not buffered yet and would dominate. A run whose timing was not valid (no clock found, a failed step) was fixed and run again, never dropped.
 
-## 1. Minimum period, leave-one-out
+### 1.2 The rtlq run
 
-Unweighted over all designs (the calibration itself weights designs below 8k cells by 0.35 and the real-world RTL by 2).
+rtlq reads the same RTL with the same top module, defines and include directories:
 
-| Model | Designs | MAPE | Bias | Max error | within ±10 % | within ±20 % | Pearson R |
+```bash
+rtlq analyze -f design.f --top <top> --tech asap7 --ignore-io --critical-paths 200 --json rtlq.json
+```
+
+`--ignore-io` times register-to-register paths only, like the reference. The **minimum period** is rtlq's headline estimate; the **per-endpoint** values come from `endpoint_bits` in the JSON (the required period of every register bit, on the calibrated scale). rtlq never sees the reference.
+
+### 1.3 Matching endpoints
+
+Every endpoint is a register bit named after the RTL register, `u_ctrl.r_cnt[3]`. Reference pins (`u_ctrl.r_cnt[3]$_DFFE_PN0P_/D`) are reduced to that name; memories are folded to their write ports; on the Vivado side the `_reg` suffix and FSM re-encoding prefixes are removed. A **register** is a signal with all its bits (`u_ctrl.r_cnt`); a **structure** is a register with the indices of generate blocks and instance arrays replaced by `*` (`g_ch[*].u_ch.u_ragen.s_nxt`): identical instances have identical RTL timing, and only placement decides which copy is slower.
+
+### 1.4 Metrics
+
+| Metric | Definition |
+|---|---|
+| Error | `rtlq / reference - 1` of the minimum period (positive: rtlq is pessimistic) |
+| MAPE, bias | Mean of the absolute errors, mean of the signed errors |
+| Leave-one-out (LOO) | Each design is predicted with a calibration fitted on all the other designs, so the design never helps predict itself: the error to expect on a new design |
+| Registers in both top-20 | Share of the 20 most critical registers of the reference that are also among rtlq's 20 most critical registers |
+| Structures in both top-20 | The same with identical instances merged |
+| Bits in both top-20 (1 % tolerance) | Share of the reference's 20 worst bits whose rtlq value is within 1 % of rtlq's 20th worst bit: rtlq gives all bits of one logic cone the same delay, so the order inside such a tie is arbitrary |
+| Reference worst: rank in rtlq | Position of the reference's slowest bit / register / structure in rtlq's ordering (1 = rtlq also puts it first) |
+| Same start register | For the reference's 20 worst endpoints, share whose startpoint register is the one rtlq reports |
+| Top-20 arrival MAPE | For the reference's 20 worst bits, rtlq's required period of the same bits against the reference's |
+| Spearman | Rank correlation of the required period over all matched endpoint bits / registers (1 = same order) |
+
+### 1.5 Calibration and held-out designs
+
+The ASAP7 technology file of rtlq was calibrated on the GRT minimum periods of the 86 designs (method in [README section 3.6](../../README.md#36-step-5-calibration-and-ensemble)):
+
+1. **Cell delays:** `rtlq techgen` on the ASAP7 RVT FF Liberty files, without the cells the flow may not use (`--dont-use "*x1p*_ASAP7* *xp*_ASAP7* SDF* ICG*"`); interconnect model `wire:` (square root of the fan-out), fan-out load in its own class, `arch.adder_ripple_frac: 0.1`.
+2. **Weights:** designs below 8k cells count 0.35 (a few gates move their error a lot), the real-world cores (ORFS designs, public cores) 2, so that the factors follow real RTL more than the generated families.
+3. **Fit:** `rtlq calibrate --truth truth.csv --tech asap7 --ignore-io --cache cache.json --embed rtlq/tech/asap7.yaml`.
+4. **Held out:** the I2C and DMA-350 controllers were never in the calibration set; they test the shipped calibration as a user would use it (section 5).
+
+Designs: the generated families are parameterised RTL generators (MAC arrays, crossbars, FIR filters, ChaCha rounds, bitonic sorters, register-file datapaths, DMA controllers, FFT butterflies, parallel CRC, pipelined dividers) at several sizes; the public cores with their sources and commits are listed in [asap7_public_designs.md](asap7_public_designs.md); every design with its numbers is in [asap7_designs.csv](asap7_designs.csv).
+
+## 2. Minimum period over all designs (leave-one-out)
+
+| rtlq model | Designs | MAPE | Bias | Max error | within ±10 % | within ±20 % | Pearson R |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| word-level | 86 | 15.1 % | +4.8 % | 90.5 % | 57 % | 73 % | 0.935 |
-| SOG (bit-level) | 86 | 19.5 % | +5.6 % | 270.3 % | 35 % | 64 % | 0.951 |
-| ensemble (default) | 86 | 14.6 % | +4.5 % | 92.0 % | 55 % | 77 % | 0.940 |
+| word-level operators | 86 | 15.1 % | +4.8 % | 90.5 % | 57 % | 73 % | 0.935 |
+| bit-level gates (SOG) | 86 | 19.5 % | +5.6 % | 270.3 % | 35 % | 64 % | 0.951 |
+| **ensemble (the estimate rtlq prints)** | 86 | 14.6 % | +4.5 % | 92.0 % | 55 % | 77 % | 0.940 |
 
-Uncalibrated (raw ASAP7 cell delays): word MAPE 26.9 %, SOG MAPE 27.1 %.
-Without the `carry` class (prefix-only adders, ablation): ensemble LOO MAPE 16.8 % instead of 14.6 %.
+Unweighted over all designs. Before calibration (raw ASAP7 cell delays) the word model is 26.9 % off and the SOG model 27.1 %.
+Without the `carry` class (adders modelled as pure prefix trees) the ensemble error is 16.8 % instead of 14.6 %: in long chained arithmetic, synthesis leaves part of the carry as a ripple.
 
-## 2. By design size
+**Reading:** the ensemble combines the two models and is the estimate rtlq prints. The largest errors are small benchmarks (a priority encoder of 213 cells: +92 %), where a few gates are a large share of the period; section 3 shows that the error does not grow with design size.
+
+## 3. By design size
 
 | Cells after placement | Designs | MAPE | Bias | Max error |
 |---|---:|---:|---:|---:|
@@ -44,7 +87,9 @@ Without the `carry` class (prefix-only adders, ablation): ensemble LOO MAPE 16.8
 | 30k - 100k | 24 | 10.8 % | +0.4 % | 43.7 % |
 | > 100k | 11 | 11.2 % | +0.4 % | 47.4 % |
 
-## 3. By design family
+From 10k cells up the error is about 11 % in every size range, with little bias: the interconnect model keeps up with design size. Below 10k cells the error is larger and rtlq leans pessimistic.
+
+## 4. By design family
 
 | Family | Source | Designs | MAPE | Bias |
 |---|---|---:|---:|---:|
@@ -62,7 +107,50 @@ Without the `carry` class (prefix-only adders, ablation): ensemble LOO MAPE 16.8
 | DMA controller | generated | 4 | 3.9 % | +0.5 % |
 | bitonic sorter | generated | 3 | 3.6 % | -0.7 % |
 
-## 4. Fitted factors
+Two families are systematically off: **parallel CRC** (+44 %: very wide XOR matrices that synthesis balances better than rtlq's XOR trees assume) and **ChaCha rounds** (-21 %: long add-rotate-xor chains that map worse than modelled). Every size of these families errs in the same direction, so the error comes from the logic style, not from the size. Datapath and control designs (DMA controllers, crossbars, FIR, sorters, dividers) are within 4-9 %.
+
+## 5. Held-out designs: I2C and DMA-350
+
+These two controllers (SystemVerilog, [I2C](https://github.com/mrDonf/I2C-Controller), [DMA-350](https://github.com/mrDonf/DMA-Controller)) were not used by the calibration. rtlq ran with the shipped `asap7` technology file, exactly as a user would; the reference is the same ORFS flow, read at three stages.
+
+### 5.1 Minimum period at each stage of the flow
+
+| Design | Cells | rtlq | rtlq time | after synthesis | after CTS + GRT | after detailed route | flow time (to GRT / complete) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| APB I2C controller | 12,943 | **637 ps** | 3 s | 559 ps (+14.0 %) | 490 ps (+30.0 %) | 483 ps (+31.9 %) | 6 min / 14 min |
+| DMA-350 controller | 108,169 | **2376 ps** | 29 s | 2720 ps (-12.7 %) | 2240 ps (+6.0 %) | 2209 ps (+7.6 %) | 43 min / 112 min |
+
+The percentage is rtlq's error against that stage. rtlq is calibrated to the **CTS + global route** stage, the first one where placement, buffering and gate sizing are done; detailed route changes the period by only 1-2 % from there. **After synthesis** the netlist is not yet repaired: on DMA-350 it is 21 % slower than after placement (unbuffered high-fan-out nets), on I2C 14 %.
+
+* **DMA-350** (108k cells): +6 % after global route, +8 % after detailed route, inside the expected error printed by rtlq (±12 %).
+* **I2C** (13k cells): +30 % after global route. The critical register is the right one (next table), and rtlq over-estimates all of the reference's 20 worst endpoints by a similar amount (top-20 arrival bias +14 % on top of a 490 ps period), so the ranking holds; the absolute error is the pessimism seen on small designs (section 3), where timing repair after placement gains more than rtlq's model assumes.
+
+### 5.2 The 20 most critical paths
+
+One path per endpoint bit, top 20 of each side, compared as defined in section 1.4.
+
+| Design | Reference | registers in both top-20 | structures in both top-20 | bits in both top-20 (1 % tolerance) | reference worst: rank in rtlq (bit / register / structure) | same start register | top-20 arrival MAPE | Spearman (bits / registers) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| APB I2C controller | ORFS after synthesis | 75 % | 75 % | 5 % | 40 / 5 / 5 | 0 % | 1.8 % | 0.87 / 0.90 |
+| APB I2C controller | ORFS after CTS + GRT | 65 % | 65 % | 5 % | 1 / 1 / 1 | 0 % | 13.5 % | 0.87 / 0.90 |
+| APB I2C controller | ORFS after detailed route | 65 % | 65 % | 5 % | 1 / 1 / 1 | 0 % | 14.1 % | 0.88 / 0.91 |
+| APB I2C controller | Vivado implementation (FPGA) | 60 % | 60 % | 10 % | 175 / 55 / 55 | 13 % | - | 0.70 / 0.77 |
+| DMA-350 controller | ORFS after synthesis | 95 % | 80 % | 100 % | 175 / 2 / 1 | 0 % | 12.9 % | 0.93 / 0.94 |
+| DMA-350 controller | ORFS after CTS + GRT | 90 % | 75 % | 100 % | 33 / 2 / 1 | 0 % | 6.2 % | 0.89 / 0.91 |
+| DMA-350 controller | ORFS after detailed route | 90 % | 75 % | 100 % | 34 / 2 / 1 | 0 % | 7.6 % | 0.89 / 0.91 |
+| DMA-350 controller | Vivado implementation (FPGA) | 85 % | 45 % | 0 % | - / 2 / 1 | - | - | 0.62 / 0.65 |
+
+**Reading the table:**
+
+* **I2C:** the reference's slowest endpoint (`u_dma_ch.r_req_type[1]`) is rtlq's slowest as well, after global and after detailed route; 13 of the 20 most critical registers are shared, and the order of all matched endpoints correlates at 0.88 (bits) / 0.91 (registers). At bit level only 1 of the reference's 20 worst bits is in rtlq's top 20, but all 20 are in rtlq's top 100: the reference's list is filled by the bits of the command-FIFO pointers (`u_cmd_fifo.r_wptr`, `r_rptr`) and of the controller counter `u_ctrl.r_cnt`, which rtlq ranks between 70 and 93.
+* **DMA-350:** the critical structure is the address generator `g_ch[*].u_ch.u_ragen.s_nxt`, rtlq's #1. The design has two identical channels; the reference finds channel 1 slowest, rtlq lists channel 0 first (equal RTL delay), hence rank 33-34 for the exact bit and 2 for the register. With the tie counted, all 20 of the reference's worst bits are in rtlq's top 20, and 18 of the 20 registers are shared.
+* **Start register:** rtlq finds the right endpoints, but on these two designs it names another launching register for the worst paths than the reference does (several registers feed the same cone with nearly equal delays; placement decides which one is last). Use the endpoint and the operators of a path, not its exact startpoint.
+* **After synthesis** the I2C order differs more (worst bit at rank 40): before placement, unbuffered fan-out changes the order of near-equal paths.
+* **Vivado** (Virtex-7 xc7vx485t, 3 ns / 5 ns clock, implementation with routing) is an FPGA flow: carry chains and LUTs make other paths critical (the I2C FIFO mark logic is Vivado's worst, rank 55 in rtlq), so only the ranking is compared, and it still correlates (0.62-0.77). On DMA-350, Vivado keeps the field names of packed structs (`s_nxt[addr][5]`), so only 64 % of the endpoint bits can be matched; at register level the overlap is 85 %.
+
+## 6. Fitted factors
+
+Multipliers of the raw cell delays per delay class, for each rtlq model (1.0 = the Liberty delay as it is):
 
 | Class | word | SOG |
 |---|---:|---:|
@@ -76,38 +164,13 @@ Without the `carry` class (prefix-only adders, ablation): ensemble LOO MAPE 16.8
 | load | 0.617 | 0.588 |
 | carry | 1.277 | 1.000 |
 
-Ensemble weight of the word model: 0.8; interconnect size exponent: word 0.0, SOG 0.25.
+Ensemble weight of the word model: 0.8; interconnect size exponent: word 0.0, SOG 0.25. Read physically: synthesis builds muxes and XOR trees faster than the raw cell sum (0.70, 0.54), long carry chains slower (1.28), and the fan-out load is lighter after buffering and sizing (0.62).
 
-## 5. Held-out designs: I2C and DMA-350 (not in the calibration)
+## 7. Per design
 
-### Minimum period
+*Cells*: instances after placement (including buffers). *Reference*: minimum period after CTS + global route. *rtlq (LOO)*: the ensemble estimate with a calibration fitted **without** that design (the shipped calibration includes it, so it is closer). *word*, *SOG*: the error of each model alone, also leave-one-out. *flow time*: ORFS synthesis to global route, 4 threads. *rtlq time*: one `rtlq analyze` run. A dash: not recorded for that design.
 
-| Design | rtlq | rtlq time | after synthesis | error | after CTS + GRT | error | after detailed route | error | ORFS time (to GRT / full) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| i2c (12943 cells) | 637 ps | 3 s | 559 ps | 14.0 % | 490 ps | 30.0 % | 483 ps | 31.9 % | 380 s / 847 s |
-| dma (108169 cells) | 2376 ps | 29 s | 2720 ps | -12.7 % | 2240 ps | 6.0 % | 2209 ps | 7.6 % | 2583 s / 6748 s |
-
-### Top-20 critical paths (one per endpoint bit)
-
-| Design | Reference | registers in both top-20 | structures in both top-20 | bits in both top-20 (1 % tolerance) | reference worst: rank in rtlq (bit / register / structure) | top-20 arrival MAPE | Spearman, all endpoints (bits / registers) |
-|---|---|---:|---:|---:|---:|---:|---:|
-| i2c | ORFS after synthesis | 75 % | 75 % | 5 % | 40 / 5 / 5 | 1.8 % | 0.87 / 0.90 |
-| i2c | ORFS after CTS + GRT | 65 % | 65 % | 5 % | 1 / 1 / 1 | 13.5 % | 0.87 / 0.90 |
-| i2c | ORFS after detailed route | 65 % | 65 % | 5 % | 1 / 1 / 1 | 14.1 % | 0.88 / 0.91 |
-| i2c | Vivado implementation | 60 % | 60 % | 10 % | 175 / 55 / 55 | - | 0.70 / 0.77 |
-| dma | ORFS after synthesis | 95 % | 80 % | 100 % | 175 / 2 / 1 | 12.9 % | 0.93 / 0.94 |
-| dma | ORFS after CTS + GRT | 90 % | 75 % | 100 % | 33 / 2 / 1 | 6.2 % | 0.89 / 0.91 |
-| dma | ORFS after detailed route | 90 % | 75 % | 100 % | 34 / 2 / 1 | 7.6 % | 0.89 / 0.91 |
-| dma | Vivado implementation | 85 % | 45 % | 0 % | None / 2 / 1 | - | 0.62 / 0.65 |
-
-*Register*: a signal (all its bits). *Structure*: a register with the indices of generate blocks / instance arrays replaced by `*` (`g_ch[*].u_ch.u_ragen.s_nxt`): identical instances have identical RTL timing and only placement decides which copy is slower. *1 % tolerance*: a reference top-20 bit counts when its rtlq estimate is within 1 % of rtlq's 20th worst (rtlq gives the bits of a register cone the same delay, so their order is a tie).
-
-
-Vivado (xc7vx485t) is an FPGA flow: LUTs and carry chains rank paths differently, so only the ranking is compared. Packed-struct registers keep their field names in Vivado, so they are matched per register only.
-
-## 6. Per design
-
-| Design | Family | Cells | Reference | rtlq (LOO) | Error | word | SOG | ORFS time | rtlq time |
+| Design | Family | Cells | Reference | rtlq (LOO) | Error | word | SOG | flow time | rtlq time |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | bench_fsm_seqdet | small benchmark | 107 | 149 ps | 205 ps | 37.2 % | 44.1 % | 12.4 % | 34 s | - |
 | bench_add8_reg | small benchmark | 170 | 209 ps | 206 ps | -1.8 % | -1.1 % | -4.2 % | 42 s | - |
@@ -196,13 +259,23 @@ Vivado (xc7vx485t) is an FPGA flow: LUTs and carry chains rank paths differently
 | chacha_l8_r2 | ChaCha rounds | 227977 | 5486 ps | 4064 ps | -25.9 % | -26.7 % | -22.6 % | 4870 s | 257.1 s |
 | sysmac_20x20_w8 | systolic MAC array | 257576 | 511 ps | 535 ps | 4.8 % | 0.1 % | 25.7 % | 4482 s | 128.1 s |
 
-Runtime over 47 designs: ORFS synthesis to global route 17.6 h in total (4 threads), rtlq 31.4 min (34x faster).
+## 8. Runtime
 
-## 7. Known limitations
+Over the 47 designs where both were recorded: the flow from synthesis to global route took 17.6 h in total (4 threads per design), rtlq 31.4 min (34x less). Detailed route adds as much again on large designs (DMA-350: 43 min to global route, 112 min in total, 12.5 GB of memory).
 
-* **XOR-dominated logic** (parallel CRC): ABC only partly balances very long XOR chains; rtlq over-estimates by ~40 %.
-* **ChaCha-style add-rotate-xor rounds**: under-estimated by ~20 % (the adder/XOR interleaving maps worse than modelled).
-* **Small designs (< 10k cells)**: absolute delays are short, so the relative error is larger (~20 % MAPE).
-* **Identical instances** (generate loops, channel arrays): rtlq cannot know which copy placement makes slowest; ranking is reliable per structure, not per copy.
-* **Not modelled**: asynchronous-reset recovery checks, clock skew, hold, I/O timing (`--ignore-io`), congestion-driven detours.
+## 9. Known limitations
+
+* **XOR-dominated logic** (parallel CRC): over-estimated by about 40 %.
+* **Add-rotate-xor chains** (ChaCha): under-estimated by about 20 %.
+* **Small designs (< 10k cells)**: about 20 % error, leaning pessimistic.
+* **Identical instances** (generate loops, channel arrays): rtlq cannot know which copy placement makes slowest; its ranking is reliable per structure, not per copy.
+* **Startpoints** of near-equal paths can differ from the reference (section 5.2).
+* **Not modelled**: asynchronous-reset recovery checks, clock skew, hold, I/O timing (`--ignore-io`), congestion detours.
+
+## 10. Repeating the comparison with your own flow
+
+1. Run your flow on a design and export the setup slack of every register data pin, and the minimum period (period - worst slack over those pins).
+2. Run `rtlq analyze ... --ignore-io --critical-paths 200 --json rtlq.json` on the same RTL; `estimate.nominal_min_period_ps` is the estimate and `endpoint_bits` gives `[slack, arrival, startpoint]` for every register bit (required period = clock period - slack).
+3. Match the endpoints by register bit name as in section 1.3 and compute the metrics of section 1.4.
+4. With 20-30 such designs, `rtlq calibrate` fits rtlq to your flow (README section 6.6).
 

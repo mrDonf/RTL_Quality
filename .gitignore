@@ -33,3 +33,6 @@ vivado*.log
 
 # companion tool, kept on its own branch (not part of rtlq)
 /rtlphys/
+
+# rtlq assess bundles (default output directory)
+rtlq_assess_*/

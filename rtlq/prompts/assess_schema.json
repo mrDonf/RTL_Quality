@@ -1,0 +1,203 @@
+{
+ "type": "object",
+ "properties": {
+  "summary": {
+   "type": "string"
+  },
+  "rating": {
+   "type": "string",
+   "enum": [
+    "good",
+    "acceptable",
+    "needs_improvement",
+    "poor"
+   ]
+  },
+  "rating_reason": {
+   "type": "string"
+  },
+  "strengths": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "bottleneck_analysis": {
+   "type": "string"
+  },
+  "improvements": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "priority": {
+      "type": "integer"
+     },
+     "path_id": {
+      "type": "integer"
+     },
+     "location": {
+      "type": "string"
+     },
+     "problem": {
+      "type": "string"
+     },
+     "technique": {
+      "type": "string"
+     },
+     "change": {
+      "type": "string"
+     },
+     "expected_improvement_pct": {
+      "type": "number"
+     },
+     "changes_latency": {
+      "type": "boolean"
+     },
+     "risk": {
+      "type": "string"
+     },
+     "rtl_sketch": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "priority",
+     "path_id",
+     "location",
+     "problem",
+     "technique",
+     "change",
+     "expected_improvement_pct",
+     "changes_latency",
+     "risk",
+     "rtl_sketch"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "paths": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "path_id": {
+      "type": "integer"
+     },
+     "verdict": {
+      "type": "string",
+      "enum": [
+       "real",
+       "false_path",
+       "multicycle",
+       "uncertain"
+      ]
+     },
+     "multicycle_cycles": {
+      "type": "integer"
+     },
+     "confidence": {
+      "type": "number"
+     },
+     "from_signal": {
+      "type": "string"
+     },
+     "to_signal": {
+      "type": "string"
+     },
+     "reason": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path_id",
+     "verdict",
+     "multicycle_cycles",
+     "confidence",
+     "from_signal",
+     "to_signal",
+     "reason"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "model_caveats": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "path_id": {
+      "type": "integer"
+     },
+     "issue": {
+      "type": "string"
+     },
+     "direction": {
+      "type": "string",
+      "enum": [
+       "overestimate",
+       "underestimate"
+      ]
+     },
+     "magnitude_pct": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "path_id",
+     "issue",
+     "direction",
+     "magnitude_pct"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "quality_issues": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "severity": {
+      "type": "string",
+      "enum": [
+       "info",
+       "warning",
+       "error"
+      ]
+     },
+     "location": {
+      "type": "string"
+     },
+     "issue": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "severity",
+     "location",
+     "issue"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "next_steps": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  }
+ },
+ "required": [
+  "summary",
+  "rating",
+  "rating_reason",
+  "strengths",
+  "bottleneck_analysis",
+  "improvements",
+  "paths",
+  "model_caveats",
+  "quality_issues",
+  "next_steps"
+ ],
+ "additionalProperties": false
+}

@@ -2,6 +2,8 @@
 
   rtlq analyze   design.v [more.v] [--top T] [--tech nangate45] [--clock 1000] [--html r.html] [--llm]
                                                                    (--llm: review + RTL change suggestions)
+  rtlq assess    design.v ... [--agent claude|codex|api|prompt] [--lang vi]
+                                                                   (report, then an AI assessment + where to improve)
   rtlq batch     dir_or_files...  [--jobs 4] [--csv out.csv]       (rank many LLM candidates)
   rtlq context   design.v ... [--with-prompt] -o ctx.md            (prompt/context for any LLM)
   rtlq techgen   --liberty lib.lib -o mytech.yaml                  (per-gate delays from a .lib)
@@ -345,6 +347,41 @@ def cmd_analyze(args):
     return 1 if (args.fail_on_violation and rep.estimate["wns_ps"] < 0) else 0
 
 
+def cmd_assess(args):
+    from . import assess as A
+    from .analyze import analyze_design
+    from .calibrate import Calibration
+    from .report import format_html, format_text
+
+    tech = _tech(args)
+    modes = tuple(m.strip() for m in args.modes.split(",") if m.strip())
+    cal = Calibration.load(args.calib) if args.calib else None
+    t0 = time.time()
+    rep = analyze_design(args.files, tech, args.top, modes=modes, top_k=args.top_k, exceptions=_exceptions(args),
+                         fe_opts=_fe(args), calibration=cal, n_paths=max(1, args.critical_paths))
+    facts = A.timing_facts(rep, clock_given=bool(args.clock))
+    if not args.quiet:
+        print(format_text(rep, args.top_k))
+    answer = Path(args.answer).read_text(encoding="utf-8") if args.answer else None
+    out = args.out or f"rtlq_assess_{rep.top}"
+    res = A.assess(rep, out, agent=args.agent, facts=facts, model=args.model, effort=args.effort,
+                   language=args.lang, answer=answer, keep_comments=args.keep_comments, timeout=args.timeout,
+                   n_paths=args.critical_paths, apply_exceptions=not args.no_exceptions_whatif,
+                   max_improvements=args.max_improvements, log=lambda m: print(m, file=sys.stderr))
+    if args.json:
+        Path(args.json).write_text(json.dumps(rep.to_dict(), indent=1, default=str))
+    if args.html:
+        Path(args.html).write_text(format_html(rep), encoding="utf-8")
+    print(A.format_text(res))
+    print(f" Total wall time {time.time() - t0:.1f}s")
+    if res.get("error"):
+        return 2
+    if args.fail_below and res.get("rating") and \
+            A.RATINGS.index(res["rating"]) > A.RATINGS.index(args.fail_below):
+        return 1
+    return 0
+
+
 def _batch_one(f, tech_name, clock, top, modes):
     from .analyze import analyze_design
     from .tech import Tech
@@ -540,6 +577,37 @@ def main(argv=None):
     p.add_argument("--fail-on-violation", action="store_true",
                    help="exit code 1 if the worst slack < 0 (LLM proposals never change it)")
     p.set_defaults(fn=cmd_analyze)
+
+    p = sub.add_parser("assess", help="analyse, then have an AI agent assess the design from the report and the "
+                                      "RTL and say where to improve it (Claude Code, Codex, Claude API or any LLM)")
+    _common(p)
+    p.add_argument("--agent", default="claude", choices=["claude", "codex", "api", "prompt"],
+                   help="claude: Claude Code CLI; codex: OpenAI Codex CLI (both read-only in the bundle); api: Claude "
+                        "API (ANTHROPIC_API_KEY); prompt: only write the bundle + PROMPT.md for any LLM (default claude)")
+    p.add_argument("-o", "--out", metavar="DIR", help="bundle / result directory (default rtlq_assess_<top>)")
+    p.add_argument("--lang", default="en", help="language of the assessment text: en, vi, ... or a language name")
+    p.add_argument("--model", help="model for the agent (default: the agent's default; api: RTLQ_LLM_MODEL)")
+    p.add_argument("--effort", choices=["low", "medium", "high", "xhigh", "max"], help="reasoning effort")
+    p.add_argument("--answer", metavar="FILE", help="assessment JSON from any LLM (after --agent prompt): no call")
+    p.add_argument("--keep-comments", action="store_true", help="keep RTL comments in the bundle (removed by default)")
+    p.add_argument("--timeout", type=int, default=1800, help="seconds the agent may take (default 1800)")
+    p.add_argument("--max-improvements", type=int, default=8, help="most RTL improvements to ask for (default 8)")
+    p.add_argument("--no-exceptions-whatif", action="store_true",
+                   help="do not run the what-if STA with the agent's false / multicycle proposals")
+    p.add_argument("--fail-below", choices=["good", "acceptable", "needs_improvement"],
+                   help="exit code 1 when the rating is worse than this (quality gate)")
+    p.add_argument("--modes", default="word,sog")
+    p.add_argument("--top-k", type=int, default=8, help="paths given to the agent with a path_id (default 8)")
+    p.add_argument("--critical-paths", type=int, default=100, metavar="N",
+                   help="endpoint bits listed in critical_paths.txt (default 100)")
+    p.add_argument("--false-path", action="append", help="FROM:TO signal patterns (glob)")
+    p.add_argument("--multicycle", action="append", help="FROM:TO:N")
+    p.add_argument("--disable", action="append")
+    p.add_argument("--exceptions", help="YAML with false_paths / multicycle / disable lists")
+    p.add_argument("--json")
+    p.add_argument("--html")
+    p.add_argument("--quiet", action="store_true", help="do not print the timing report")
+    p.set_defaults(fn=cmd_assess)
 
     p = sub.add_parser("batch", help="analyse and rank many designs (one file per design)")
     p.add_argument("inputs", nargs="+")

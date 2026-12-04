@@ -260,6 +260,8 @@ In the JSON report the review is under `llm`: `review` (the raw answer, with `op
 `after_exceptions` (the what-if result, `advisory: true`, and the `flag` when there is one) and
 `adjusted`.
 
+**Design assessment (`rtlq assess`).** The same idea with an agent that reads files: rtlq writes the report, the paths with a `path_id`, its own timing verdict (`facts.json`) and the RTL into a bundle with a guide to reading them, and Claude Code (read-only tools) or Codex (read-only sandbox) assesses the design: a rating, why the critical paths are long, and the RTL changes in priority order. The answer goes through the same kind of checks (locations must exist, the rating may not contradict the timing status, verdicts stay proposals). See README section 6.8.
+
 ## 8. Where each step lives in the code
 
 | Step | Module | Main entry points |
@@ -274,5 +276,6 @@ In the JSON report the review is under `llm`: `review` (the raw answer, with `op
 | Technology, Liberty | `rtlq/tech.py`, `rtlq/liberty.py` | `Tech.load`, `extract_tech` (`rtlq techgen`) |
 | Reports | `rtlq/report.py` | `format_text`, `format_html` |
 | Rule-based RTL change suggestions | `rtlq/advise.py` | `suggest`, `path_hints` |
+| AI design assessment (`rtlq assess`) | `rtlq/assess.py` | `timing_facts`, `write_bundle`, `run_claude`, `run_codex`, `check_answer` |
 | LLM review, suggested RTL changes | `rtlq/llm.py` | `review`, `build_context`, `build_review_prompt`, `parse_answer` |
 | Prompts and schemas | `rtlq/prompts/` | see [its README](../rtlq/prompts/README.md) |
