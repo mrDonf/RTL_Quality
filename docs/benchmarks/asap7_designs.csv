@@ -1,0 +1,87 @@
+name,family,source,cells,truth,pred,err,err_word,err_sog,weight,t_orfs,t_rtlq
+bench_fsm_seqdet,small benchmark,rtlq examples,107,149.23,204.7,37.171,44.14,12.377,0.35,34.0,
+bench_add8_reg,small benchmark,rtlq examples,170,209.17,205.5,-1.755,-1.133,-4.241,0.35,42.0,
+bench_lfsr_gray,small benchmark,rtlq examples,176,117.82,113.9,-3.327,-4.855,2.869,0.35,49.0,
+bench_prio_enc32,small benchmark,rtlq examples,213,148.82,285.8,92.044,90.499,98.495,0.35,46.0,
+bench_parity64,small benchmark,rtlq examples,275,190.32,153.3,-19.451,-23.024,-3.268,0.35,49.0,
+bench_popcount32,small benchmark,rtlq examples,276,423.33,631.7,49.222,70.009,-11.44,0.35,48.0,
+bench_uart_tx,small benchmark,rtlq examples,324,221.6,246.0,11.011,10.199,14.395,0.35,53.0,
+bench_crc32_byte,small benchmark,rtlq examples,348,223.09,265.6,19.055,20.445,13.676,0.35,60.0,
+bench_bcd_add4,small benchmark,rtlq examples,358,694.48,781.3,12.501,26.224,-28.983,0.35,74.0,
+bench_sat_add16,small benchmark,rtlq examples,440,349.41,460.7,31.851,33.768,24.496,0.35,40.0,
+bench_ripple_add32,small benchmark,rtlq examples,488,1059.58,573.7,-45.856,-50.594,-21.931,0.35,47.0,
+bench_mul8_reg,small benchmark,rtlq examples,604,426.94,447.6,4.839,5.776,1.162,0.35,66.0,
+bench_timer32,small benchmark,rtlq examples,636,269.01,277.1,3.007,2.19,6.279,0.35,75.0,
+bench_add32_reg,small benchmark,rtlq examples,661,299.21,305.7,2.169,1.501,4.809,0.35,52.0,
+bench_lzc_norm32,small benchmark,rtlq examples,818,298.91,483.8,61.855,31.578,270.346,0.35,58.0,
+bench_ifelse_chain,small benchmark,rtlq examples,1199,211.46,199.7,-5.561,-3.102,-14.925,0.35,62.0,
+bench_barrel_rot32,small benchmark,rtlq examples,1297,288.93,374.5,29.616,25.428,47.717,0.35,52.0,
+bench_sort4,small benchmark,rtlq examples,1302,700.16,708.1,1.134,3.205,-6.707,0.35,103.0,
+bench_add64_reg,small benchmark,rtlq examples,1342,332.64,405.5,21.904,23.858,14.388,0.35,62.0,
+bench_max8x16,small benchmark,rtlq examples,1479,668.23,699.0,4.605,6.655,-3.252,0.35,100.0,
+bench_mul16_reg,small benchmark,rtlq examples,1955,557.7,548.3,-1.685,-2.349,0.986,0.35,119.0,
+bench_div16,small benchmark,rtlq examples,2114,2865.49,2990.9,4.377,1.941,14.71,0.35,188.0,
+bench_mux64,small benchmark,rtlq examples,2284,266.51,240.6,-9.722,-6.382,-21.992,0.35,93.0,
+bench_mac16,small benchmark,rtlq examples,2431,828.9,679.4,-18.036,-20.292,-8.385,0.35,88.0,
+bench_alu32,small benchmark,rtlq examples,2638,380.24,421.7,10.904,12.297,5.512,0.35,84.0,
+bench_fir8,small benchmark,rtlq examples,3366,1033.3,695.7,-32.672,-32.314,-34.075,0.35,82.0,
+bench_regfile16x32,small benchmark,rtlq examples,3997,246.58,155.3,-37.018,-36.937,-37.343,0.35,81.0,
+wb_dma,public RTL,public,4195,263.49,395.5,50.101,54.465,33.895,0.7,144.0,11.323
+tv80,public RTL,public,5452,724.21,838.5,15.781,12.523,29.824,0.7,151.0,6.149
+bench_mul32_reg,small benchmark,rtlq examples,6450,739.24,673.4,-8.906,-7.851,-13.019,0.35,271.0,
+bench_pipe_mul32,small benchmark,rtlq examples,6794,637.71,578.9,-9.222,-11.606,0.986,0.35,284.0,
+bench_dot4_fixed,small benchmark,rtlq examples,7522,946.82,1158.4,22.346,24.512,14.034,0.35,159.0,
+bench_matvec4,small benchmark,rtlq examples,8101,664.23,732.3,10.248,10.685,8.517,1.0,274.0,
+xbar_8x8_w32,crossbar,generated,8937,489.97,464.1,-5.28,-3.974,-10.321,1.0,,3.324
+rfcpu_l1_r32_w32,register-file datapath,generated,11689,580.39,627.6,8.134,5.929,17.387,1.0,157.0,2.678
+divpipe_w32_s4_l2,pipelined divider,generated,15254,1341.93,1289.9,-3.877,-0.509,-16.247,1.0,415.0,23.114
+dmactl_c8,DMA controller,generated,16187,870.31,933.8,7.295,9.984,-2.793,1.0,349.0,5.096
+sha256,public RTL,public,16441,978.85,1006.1,2.784,3.989,-1.916,2.0,293.0,3.1
+fir_t16_w12_p0,FIR filter,generated,16562,922.93,968.4,4.927,6.769,-2.149,1.0,246.0,10.375
+chacha_l1_r1,ChaCha rounds,generated,17362,2428.95,2065.6,-14.959,-14.877,-15.293,1.0,421.0,16.023
+crc_d256_k4,parallel CRC,generated,17460,2006.5,2820.8,40.583,45.492,22.537,1.0,,16.941
+axi_crossbar,public RTL,public,18046,417.87,487.7,16.711,18.219,10.848,2.0,334.0,7.503
+aes,ORFS design,ORFS,18990,369.43,370.7,0.344,-1.091,6.326,2.0,579.0,
+rfcpu_l2_r32_w32_mul,register-file datapath,generated,22810,874.83,858.4,-1.878,-2.873,2.237,1.0,374.0,4.935
+des_perf,public RTL,public,23127,281.04,273.4,-2.718,-3.822,1.836,2.0,391.0,1.514
+picorv32,ORFS design,ORFS,23237,777.1,693.9,-10.706,-9.638,-14.889,2.0,593.0,
+ibex,ORFS design,ORFS,23831,965.83,1272.2,31.721,30.541,36.577,2.0,1960.0,
+sysmac_6x6_w8,systolic MAC array,generated,23980,476.13,534.4,12.238,7.765,32.065,1.0,406.0,10.484
+aes_inv,public RTL,public,24025,455.52,415.6,-8.764,-10.454,-1.695,2.0,410.0,1.656
+xbar_16x16_w32,crossbar,generated,26628,602.13,577.8,-4.041,-4.705,-1.3,1.0,607.0,4.237
+fftbf_p8_w16,FFT butterflies,generated,28082,924.45,884.3,-4.343,-4.765,-2.612,1.0,533.0,17.967
+cv32e40p,public RTL,public,30149,943.49,1132.4,20.022,18.199,27.58,2.0,542.0,11.462
+wb_conmax,public RTL,public,30682,492.01,498.0,1.217,-3.864,24.266,2.0,565.0,18.964
+dmactl_c16,DMA controller,generated,31766,919.81,933.5,1.488,3.891,-7.6,1.0,599.0,11.728
+bsort_n16_w32_e2,bitonic sorter,generated,33510,618.68,621.6,0.472,6.485,-20.395,1.0,801.0,7.29
+sha512,public RTL,public,33935,1174.12,1125.6,-4.132,-2.719,-9.583,2.0,513.0,8.435
+sysmac_8x8_w8,systolic MAC array,generated,42108,474.51,535.0,12.748,8.154,33.169,1.0,734.0,28.394
+xbar_16x16_w64,crossbar,generated,47271,642.07,592.3,-7.751,-8.39,-5.151,1.0,816.0,4.414
+tinyrocket,public RTL,public,54790,848.03,944.5,11.376,11.258,11.812,2.0,1005.0,25.845
+divpipe_w64_s8_l2,pipelined divider,generated,55374,3588.23,3206.2,-10.647,-3.576,-34.115,1.0,1679.0,112.456
+fftbf_p16_w16,FFT butterflies,generated,55731,945.15,885.3,-6.332,-6.914,-3.994,1.0,1444.0,35.173
+fir_t32_w16_p0,FIR filter,generated,55827,1177.57,1094.1,-7.088,-5.229,-14.179,1.0,1075.0,32.546
+jpeg,ORFS design,ORFS,55958,604.73,585.3,-3.213,-7.76,17.259,2.0,885.0,
+tpu,ORFS design,ORFS,57129,730.02,827.8,13.394,14.175,10.326,2.0,1207.0,
+chacha_l2_r2,ChaCha rounds,generated,57540,5467.67,4050.0,-25.928,-26.504,-23.578,1.0,2633.0,76.12
+ethmac,ORFS design,ORFS,59774,740.9,476.3,-35.713,-34.512,-40.329,2.0,1828.0,
+fir_t32_w16_p1,FIR filter,generated,61203,715.56,709.6,-0.833,4.659,-20.035,1.0,1430.0,32.065
+dmactl_c32,DMA controller,generated,62166,983.97,937.7,-4.702,-3.076,-10.963,1.0,1169.0,18.589
+divpipe_w64_s4_l4,pipelined divider,generated,63563,1675.74,1667.9,-0.468,6.92,-25.269,1.0,1421.0,225.911
+chacha_l4_r1,ChaCha rounds,generated,66039,2522.0,2066.4,-18.065,-18.188,-17.557,1.0,2000.0,77.3
+biriscv,public RTL,public,66071,1428.93,1458.5,2.069,3.441,-3.221,2.0,1790.0,23.905
+crc_d512_k8,parallel CRC,generated,66707,3878.37,5574.5,43.733,48.624,25.731,1.0,1741.0,64.52
+rfcpu_l4_r32_w64,register-file datapath,generated,67901,678.05,778.4,14.8,14.151,17.44,1.0,988.0,8.839
+bsort_n32_w32_e3,bitonic sorter,generated,92439,872.85,906.8,3.89,9.996,-17.328,1.0,1767.0,22.966
+sysmac_12x12_w8,systolic MAC array,generated,92651,489.18,535.1,9.387,4.747,30.116,1.0,1877.0,57.514
+fftbf_p32_w16,FFT butterflies,generated,110480,966.72,886.5,-8.298,-9.053,-5.205,1.0,2398.0,56.124
+dmactl_c64,DMA controller,generated,113184,1137.85,1116.0,-1.92,-5.937,15.947,1.0,1526.0,42.53
+rfcpu_l8_r64_w32,register-file datapath,generated,113412,720.2,633.6,-12.024,-15.024,1.069,1.0,1923.0,13.587
+fir_t64_w16_p1,FIR filter,generated,122270,863.48,824.8,-4.48,1.728,-25.754,1.0,3026.0,50.081
+sysmac_8x8_w16,systolic MAC array,generated,123593,673.18,696.1,3.405,-0.963,22.954,1.0,2347.0,72.656
+crc_d1024_k8,parallel CRC,generated,133501,7503.64,11058.1,47.37,52.254,29.351,1.0,4303.0,86.074
+bsort_n64_w16_e2,bitonic sorter,generated,134881,531.85,497.1,-6.534,-5.612,-10.125,1.0,1918.0,35.7
+xbar_32x32_w64,crossbar,generated,153305,786.39,791.6,0.663,-0.978,7.504,1.0,1751.0,11.331
+sysmac_16x16_w8,systolic MAC array,generated,160835,497.7,535.1,7.515,2.853,28.35,1.0,3031.0,97.588
+chacha_l8_r2,ChaCha rounds,generated,227977,5486.36,4063.9,-25.927,-26.747,-22.552,1.0,4870.0,257.138
+sysmac_20x20_w8,systolic MAC array,generated,257576,510.93,535.2,4.75,0.092,25.673,1.0,4482.0,128.111

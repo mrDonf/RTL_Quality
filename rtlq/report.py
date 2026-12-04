@@ -124,6 +124,50 @@ def format_text(rep, top_paths: int = 5, show_sog: bool = False) -> str:
     return "\n".join(L)
 
 
+def format_critical_paths(paths: list, details: bool = False, title: str | None = None) -> str:
+    """Table of the --critical-paths report (one path per endpoint bit, worst slack first); with
+    `details` the operators of every path follow the table."""
+    if not paths:
+        return " No critical path to report (no timed endpoint)."
+    L = [title or f" Top {len(paths)} critical paths (one per endpoint bit, final estimate scale)"]
+    L.append(f" {'#':>4} {'slack':>9} {'arrival':>9} {'required':>9} {'levels':>6}  startpoint -> endpoint")
+    for p in paths:
+        lv = p.get("gate_levels")
+        L.append(f" {p['rank']:>4} {p['slack_ps']:>+9.1f} {p['arrival_ps']:>9.1f} {p['required_ps']:>9.1f} "
+                 f"{(f'{lv:.0f}' if lv is not None else '-'):>6}  {p.get('startpoint') or '?'}"
+                 f" ({p.get('startpoint_kind', '?')}) -> {p['endpoint']} ({p.get('endpoint_kind', '?')})")
+    if details:
+        for p in paths:
+            L.append("")
+            L.append(f" #{p['rank']}  {p.get('startpoint')} -> {p['endpoint']}   arrival {p['arrival_ps']:.0f} ps"
+                     f"  required {p['required_ps']:.0f} ps  slack {p['slack_ps']:+.0f} ps   [{p.get('model')} model"
+                     f" x{p.get('scale', 1.0):.3f}]")
+            L.append(f"     {'delay':>7} {'arrival':>8}  {'operator / arc':<46} {'RTL':<18} to")
+            for st in p.get("steps", []):
+                if st["delay_ps"] == 0 and not st["rtl"]:
+                    continue
+                L.append(f"     {st['delay_ps']:7.0f} {st['arrival_ps']:8.0f}  {st['operator'][:46]:<46} "
+                         f"{','.join(st['rtl'])[:18]:<18} {st['to'][:28]}")
+            L.append(f"     {p['setup_ps']:7.0f} {p['arrival_ps'] + p['setup_ps']:8.0f}  {'setup / output delay':<46}")
+    return "\n".join(L)
+
+
+def critical_paths_csv(paths: list) -> str:
+    import csv
+    import io
+
+    buf = io.StringIO()
+    wr = csv.writer(buf, lineterminator="\n")
+    wr.writerow(["rank", "slack_ps", "arrival_ps", "required_ps", "gate_levels", "n_operators", "startpoint",
+                 "startpoint_kind", "endpoint", "endpoint_kind", "launch_clock", "capture_clock", "rtl_lines"])
+    for p in paths:
+        lines = sorted({x for st in p.get("steps", []) for x in st["rtl"]})
+        wr.writerow([p["rank"], p["slack_ps"], p["arrival_ps"], p["required_ps"], p.get("gate_levels"),
+                     p.get("n_operators"), p.get("startpoint"), p.get("startpoint_kind"), p["endpoint"],
+                     p.get("endpoint_kind"), p.get("launch_clock"), p.get("capture_clock"), " ".join(lines)])
+    return buf.getvalue()
+
+
 def format_llm(llm: dict) -> list:
     L = [f" LLM review ({llm.get('model', '?')})"]
     if llm.get("error"):

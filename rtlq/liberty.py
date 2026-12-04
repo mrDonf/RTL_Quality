@@ -461,8 +461,11 @@ def find_dff(lib: Library):
     return best
 
 
-def extract_tech(lib_path: str, fanout: float = 3.0, name: str | None = None) -> dict:
-    """Derive a rtlq tech description from a liberty file (typical stage delays)."""
+def extract_tech(lib_path: str, fanout: float = 3.0, name: str | None = None, dont_use=()) -> dict:
+    """Derive a rtlq tech description from a liberty file (typical stage delays).  `dont_use`:
+    cell-name globs the synthesis flow may not use (its DONT_USE list), skipped here as well."""
+    import fnmatch
+
     lib = Library(lib_path)
     t2ps = lib.t2ps
     found: dict[str, list] = {}
@@ -470,6 +473,8 @@ def extract_tech(lib_path: str, fanout: float = 3.0, name: str | None = None) ->
                          re.I)
     for cname, c in lib.cells.items():
         if str(c.get("dont_use", "false")).lower() == "true" or special.search(cname):
+            continue
+        if any(fnmatch.fnmatchcase(cname, pat) for pat in dont_use):
             continue
         area = float(c.get("area", 1e9) or 1e9)
         for opin, (tname, varmap) in classify_cell(lib, c).items():

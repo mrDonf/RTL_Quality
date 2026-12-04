@@ -297,8 +297,11 @@ def cmd_analyze(args):
     modes = tuple(m.strip() for m in args.modes.split(",") if m.strip())
     cal = Calibration.load(args.calib) if args.calib else None
     t0 = time.time()
+    n_paths = max(0, args.critical_paths or 0)
+    if args.paths_out and not n_paths:
+        n_paths = 20
     rep = analyze_design(args.files, tech, args.top, modes=modes, top_k=args.top_k, exceptions=_exceptions(args),
-                         fe_opts=_fe(args), calibration=cal, group_paths=not args.all_bits)
+                         fe_opts=_fe(args), calibration=cal, group_paths=not args.all_bits, n_paths=n_paths)
     if args.llm or args.llm_answer:
         from .llm import review
 
@@ -321,8 +324,23 @@ def cmd_analyze(args):
         Path(args.json).write_text(json.dumps(rep.to_dict(), indent=1, default=str))
     if args.html:
         Path(args.html).write_text(format_html(rep), encoding="utf-8")
+    if args.paths_out:
+        from .report import critical_paths_csv, format_critical_paths
+
+        po = Path(args.paths_out)
+        if po.suffix.lower() == ".json":
+            po.write_text(json.dumps(rep.critical_paths, indent=1), encoding="utf-8")
+        elif po.suffix.lower() == ".csv":
+            po.write_text(critical_paths_csv(rep.critical_paths), encoding="utf-8")
+        else:
+            po.write_text(format_critical_paths(rep.critical_paths, details=True) + "\n", encoding="utf-8")
     if not args.quiet:
         print(format_text(rep, args.top_k, show_sog=args.show_sog))
+        if n_paths:
+            from .report import format_critical_paths
+
+            print("-" * 100)
+            print(format_critical_paths(rep.critical_paths, details=args.path_details))
         print(f" Total wall time {time.time() - t0:.2f}s" + (f"; JSON: {args.json}" if args.json else "") +
               (f"; HTML: {args.html}" if args.html else ""))
     return 1 if (args.fail_on_violation and rep.estimate["wns_ps"] < 0) else 0
@@ -406,7 +424,8 @@ def cmd_techgen(args):
 
     from .liberty import extract_tech
 
-    d = extract_tech(args.liberty, fanout=args.fanout, name=args.name)
+    d = extract_tech(args.liberty, fanout=args.fanout, name=args.name,
+                     dont_use=[p for x in (args.dont_use or []) for p in x.split()])
     if args.clock:
         d["constraints"] = {"clock_period": args.clock}
     txt = (f"# rtlq technology file generated from {Path(args.liberty).name}\n" +
@@ -422,21 +441,48 @@ def cmd_techgen(args):
 def cmd_calibrate(args):
     import yaml
 
-    from .calibrate import build_cache, calibrate, read_truth
+    from .calibrate import build_cache, calibrate, load_cache, read_truth, save_cache
 
     tech = _tech(args)
-    samples = read_truth(args.truth)
-    print(f" calibrating '{tech.name}' on {len(samples)} designs ...")
-    caches = build_cache(samples, tech, tuple(args.modes.split(",")))
-    res = calibrate(caches, tuple(args.modes.split(",")), reg=args.reg)
+    modes = tuple(m.strip() for m in args.modes.split(",") if m.strip())
+    cached = []
+    if args.cache and Path(args.cache).exists() and not args.rebuild:
+        cached, _ = load_cache(args.cache)
+        print(f" {len(cached)} cached designs read from {args.cache}")
+    if not args.truth and not cached:
+        raise SystemExit("rtlq calibrate: --truth is required (or an existing --cache)")
+    samples = read_truth(args.truth) if args.truth else []
+    have = {dc.name for dc in cached if dc.paths}
+    todo = [s for s in samples if s.name not in have]
+    if todo:
+        print(f" analysing {len(todo)} design(s) for '{tech.name}' ...")
+        keep = [dc for dc in cached if dc.paths]
+
+        def ckpt(new):
+            if args.cache:
+                save_cache(keep + new, args.cache, tech)
+        new = build_cache(todo, tech, modes, checkpoint=ckpt)
+        cached = keep + new
+        if args.cache:
+            print(f" path vectors cached in {args.cache}")
+    caches = cached
+    if samples:                             # truth values (and weights) of the CSV win over the cache
+        tv = {s.name: s for s in samples}
+        caches = [dc for dc in caches if dc.name in tv]
+        for dc in caches:
+            dc.truth, dc.weight = tv[dc.name].truth, tv[dc.name].weight
+    res = calibrate(caches, modes, reg=args.reg, size_ref=tech.wire_ref, build_exp=tech.wire_exp,
+                    loo=not args.no_loo)
     res["tech"] = tech.name
+    if args.reference:
+        res["reference"] = args.reference
     Path(args.output).write_text(json.dumps(res, indent=1))
     print(f" calibration written to {args.output}")
     if args.embed:
         p = Path(args.embed)
         d = yaml.safe_load(p.read_text()) if p.exists() else dict(tech.cfg)
         d["calibration"] = {k: res[k] for k in ("modes", "ensemble_weight_word", "ensemble_leave_one_out",
-                                                "n_designs", "classes") if k in res}
+                                                "n_designs", "classes", "reference") if k in res}
         for m in d["calibration"]["modes"].values():
             m.pop("fitted_in_sample", None)
         p.write_text(yaml.safe_dump(d, sort_keys=False))
@@ -484,6 +530,14 @@ def main(argv=None):
     p.add_argument("--modes", default="word,sog", help="representations: word, sog (default both)")
     p.add_argument("--top-k", type=int, default=5)
     p.add_argument("--all-bits", action="store_true", help="report per-bit endpoints instead of per-signal")
+    p.add_argument("--critical-paths", type=int, metavar="N", default=0,
+                   help="report the N most critical paths, one per endpoint bit, on the scale of the final "
+                        "estimate (like `report_checks -group_path_count N -endpoint_path_count 1`)")
+    p.add_argument("--paths-out", metavar="FILE",
+                   help="write the --critical-paths report to FILE: .json, .csv, or text with operator details "
+                        "(any other extension); N defaults to 20")
+    p.add_argument("--path-details", action="store_true",
+                   help="with --critical-paths, also print the operators of every path")
     p.add_argument("--show-sog", action="store_true", help="also print SOG-model paths")
     p.add_argument("--json")
     p.add_argument("--html")
@@ -537,17 +591,26 @@ def main(argv=None):
     p.add_argument("-o", "--output")
     p.add_argument("--name")
     p.add_argument("--fanout", type=float, default=3.0, help="load (in FO-k) at which delays are taken")
+    p.add_argument("--dont-use", action="append", metavar="GLOB",
+                   help="cells the synthesis flow may not use (repeatable, or space-separated globs)")
     p.add_argument("--clock", type=float)
     p.add_argument("--cpus", type=int, default=None)
     p.set_defaults(fn=cmd_techgen)
 
     p = sub.add_parser("calibrate", help="fit model factors to ground-truth timing (CSV: name,files,top,period_ps)")
-    p.add_argument("--truth", required=True)
+    p.add_argument("--truth", help="CSV name,files,top,period_ps[,incdirs,defines,weight] (or JSON)")
     p.add_argument("--tech", default="nangate45")
     p.add_argument("-o", "--output", default="calibration.json")
     p.add_argument("--modes", default="word,sog")
     p.add_argument("--reg", type=float, default=0.01, help="ridge regularisation towards factor 1.0")
     p.add_argument("--embed", help="write the fitted calibration into this tech YAML")
+    p.add_argument("--ignore-io", action="store_true",
+                   help="register-to-register paths only (when the reference times reg->reg paths)")
+    p.add_argument("--cache", help="JSON file of path vectors: written after the analysis, read back on later "
+                                   "runs (re-fit with other truth values / weights without re-analysing)")
+    p.add_argument("--rebuild", action="store_true", help="re-analyse the designs even if --cache exists")
+    p.add_argument("--no-loo", action="store_true", help="skip the leave-one-out evaluation")
+    p.add_argument("--reference", help="text describing the reference flow, stored with the calibration")
     p.add_argument("--cpus", type=int, default=None)
     p.set_defaults(fn=cmd_calibrate, clock=None, arch=None, gate=None)
 

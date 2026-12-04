@@ -327,6 +327,9 @@ rtlq analyze [files...] [-f list.f] [--top TOP] [--tech nangate45|sky130hd|unit|
 | | `--disable PATTERN\|file.v:42` | Disable timing through cells or through one RTL line |
 | | `--exceptions file.yaml` | The exceptions above, declared in YAML |
 | Reports | `--top-k N` | Number of paths to print (default 5) |
+| | `--critical-paths N` | Print the N most critical paths, **one per endpoint bit** (as `report_checks -group_path_count N -endpoint_path_count 1`), ranked by the slack of the final (calibrated) estimate |
+| | `--paths-out FILE` | Write those paths to `.json`, `.csv` or text (default N = 20) |
+| | `--path-details` | Add the operator steps (delay, arrival, `file:line`) of each path to the table |
 | | `--all-bits` | One endpoint per bit instead of per signal |
 | | `--modes word,sog` | Representations to use (both by default) |
 | | `--show-sog` | Also print the SOG-model paths |
@@ -442,12 +445,15 @@ clocks are listed in the CDC section and are not timed.
 |---|---|---|
 | `nangate45` (default) | NanGate FreePDK45 Open Cell Library, typical | fitted on 31 designs |
 | `sky130hd` | SkyWater SKY130 `sky130_fd_sc_hd`, tt_025C_1v80 | factors reused from NanGate45 |
+| `asap7` | ASAP7 7.5-track RVT, FF corner (the OpenROAD-flow-scripts default corner), cells the flow may not use excluded | fitted on 86 OpenROAD-flow-scripts runs after CTS + global route: 10.7 % leave-one-out error from 10k cells up ([report](docs/benchmarks/asap7.md)) |
 | `unit` | Logical-effort-normalised delays (1.0 = FO4 inverter) | none |
 
 **Using your own library:**
 
 ```bash
 rtlq techgen --liberty my_stdcells_tt.lib --name mylib -o mylib.yaml   # cell delays at an FO3 load
+# skip the cells your synthesis flow may not use (its DONT_USE list), e.g. the weak ASAP7 cells:
+rtlq techgen --liberty asap7_merged.lib --name asap7 --dont-use "*x1p*_ASAP7* *xp*_ASAP7* SDF* ICG*" -o asap7.yaml
 rtlq analyze design.v --tech mylib.yaml
 ```
 
@@ -466,7 +472,8 @@ gates:            # inv buf nand2 nor2 and2 or2 xor2 xnor2 aoi21 oai21 mux2 mux2
   mux2: 50
   fa_sum: 95
   fa_carry: 60
-load:       {fanout_delay: 4.0, max_fanout: 8, buffer_branching: 4}
+load:       {fanout_delay: 4.0, max_fanout: 8, buffer_branching: 4, separate_class: false}
+wire:       {unit_ps: 0, fanout_model: sqrt, fanout_cap: 64, size_ref: 10000, size_exp: 0.5}   # interconnect, off at 0
 sequential: {clk_to_q: 85, setup: 35, enable_mux: true, sync_reset_gate: true}
 memory:     {style: auto, sram_min_bits: 4096, sram_access: 400, sram_setup: 100}   # auto | flops | sram
 arch:       {adder: prefix, multiplier: booth, booth_min_width: 8, mux_chain: restructure}
@@ -493,6 +500,22 @@ rtlq calibrate --truth truth.csv --tech mylib.yaml -o calib.json --embed mylib.y
 
 The command prints the error before and after calibration and the leave-one-out error. `--embed`
 writes the calibration into the technology file so that every later `analyze` run uses it.
+
+Optional CSV columns: `incdirs` and `defines` (`;`-separated, `NAME=VALUE`) for multi-file designs, and
+`weight` (default 1) to emphasise the designs closest to the ones you will analyse.
+
+* **What is fitted:** one factor per delay class (`logic`, `xor`, `arith`, `mult`, `mux`, `seq`,
+  `wire`, `load`), on the log error, with a small ridge term towards 1.0, and the weight of the
+  word / SOG ensemble. Every factor stays physically meaningful (a delay multiplier).
+* **Interconnect:** with `wire.unit_ps > 0` every net gets a wire delay
+  `unit_ps * h(fanout) * (cells / size_ref) ^ size_exp`, `h` = sqrt or 1 + log2 of the fan-out
+  (capped), `cells` = number of cells of the SOG netlist. The calibration fits its factor and picks
+  `size_exp` on a grid, so that larger designs (longer average wires, more backend effects) get a
+  larger share of interconnect delay. `load.separate_class: true` keeps the fan-out / buffer-tree
+  delay in its own class (`load`) as well.
+* **Cache:** `--cache cache.json` stores the path vectors of every design. Later runs only analyse
+  the designs that are not in it yet, and re-fit in seconds when the truth values or the weights
+  change (`--rebuild` starts over, `--no-loo` skips the leave-one-out evaluation).
 
 ### 6.7 LLM layer
 

@@ -34,6 +34,9 @@ DEFAULTS: dict = {
     "blackbox": {"default": {}},
     "arch": {
         "adder": "prefix", "multiplier": "booth", "booth_min_width": 8,
+        # width-proportional (ripple) part of variable carry chains, as a fraction of a full-adder
+        # carry per bit (class `carry`): 0 = pure prefix adders
+        "adder_ripple_frac": 0.0,
         "mux_chain": "restructure", "balance_chains": True,
     },
     "constraints": {
@@ -41,13 +44,22 @@ DEFAULTS: dict = {
         "clock_uncertainty": 0.0, "clocks": {}, "io_paths": True,
     },
     "operator_overrides": {},
-    "class_scale": {"logic": 1.0, "xor": 1.0, "arith": 1.0, "mult": 1.0, "mux": 1.0, "seq": 1.0},
+    # interconnect model (off unless the tech file sets unit_ps > 0): every net gets
+    #   unit_ps * h(fan-out) * (design_size / size_ref) ** size_exp
+    # with h = sqrt(min(fanout, fanout_cap)) or 1 + log2(...); design_size = bit-level gate count
+    # of the design.  Placement spreads the sinks of a net over an area that grows with the
+    # fan-out, and the whole layout grows with the design (Rent's rule), so wires lengthen with
+    # both.  `class_scale.wire` calibrates it against placed-and-routed results.
+    "wire": {"unit_ps": 0.0, "fanout_model": "sqrt", "fanout_cap": 64, "size_ref": 10000.0, "size_exp": 0.5},
+    "class_scale": {"logic": 1.0, "xor": 1.0, "arith": 1.0, "mult": 1.0, "mux": 1.0, "seq": 1.0, "wire": 1.0,
+                    "load": 1.0, "carry": 1.0},
     "derate": 1.0,
 }
 
 _TIME_KEYS = {
     "gates": None,  # all
     "load": ("fanout_delay",),
+    "wire": ("unit_ps",),
     "sequential": ("clk_to_q", "setup"),
     "memory": ("sram_access", "sram_setup"),
     "constraints": ("clock_period", "input_delay", "output_delay", "clock_uncertainty"),
@@ -148,6 +160,8 @@ class Tech:
         self.fo_delay = float(ld["fanout_delay"]) * dr
         self.max_fo = max(2, int(ld["max_fanout"]))
         self.branching = max(2, int(ld["buffer_branching"]))
+        # keep the fan-out delay of the nets in its own calibration class (`load`)
+        self.separate_load = bool(ld.get("separate_class", False))
         s = self.cfg["sequential"]
         self.clk_to_q = float(s["clk_to_q"]) * dr
         self.setup = float(s["setup"]) * dr
@@ -165,6 +179,26 @@ class Tech:
         self.class_scale_list = [float(cs.get(k, 1.0)) for k in CLASSES]
         self.overrides = {k: {int(w): float(d) for w, d in v.items()}
                           for k, v in (self.cfg.get("operator_overrides") or {}).items()}
+        wc = self.cfg.get("wire") or {}
+        self.wire_unit = float(wc.get("unit_ps", 0.0) or 0.0) * dr
+        self.wire_model = str(wc.get("fanout_model", "sqrt"))
+        self.wire_cap = max(1, int(wc.get("fanout_cap", 64)))
+        self.wire_ref = float(wc.get("size_ref", 10000.0)) or 10000.0
+        self.wire_exp = float(wc.get("size_exp", 0.5))
+
+    # ------------------------------------------------------- interconnect
+    def wire_size_factor(self, design_size) -> float:
+        """unit_ps * (design_size / size_ref) ** size_exp; 0 without a wire model."""
+        if self.wire_unit <= 0:
+            return 0.0
+        n = float(design_size) if design_size else self.wire_ref
+        return self.wire_unit * (max(n, 1.0) / self.wire_ref) ** self.wire_exp
+
+    def wire_fanout_term(self, fanout: int) -> float:
+        f = min(max(int(fanout), 1), self.wire_cap)
+        if self.wire_model == "log":
+            return 1.0 + math.log2(f)
+        return math.sqrt(f)
 
     @property
     def name(self) -> str:

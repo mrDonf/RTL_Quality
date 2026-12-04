@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+**ASAP7 technology, calibrated on OpenROAD.** `--tech asap7` (RVT, FF corner; `rtlq techgen
+--dont-use` skips the cells the synthesis flow may not use). The calibration is fitted on 86
+OpenROAD-flow-scripts runs (generated designs, the ORFS designs, 11 widely used public cores:
+cv32e40p, biriscv, Rocket, OpenCores / IWLS cores, SHA-256/512, an AXI crossbar), register-to-register
+after CTS + global route: 10.7 % leave-one-out error for designs of 10k cells and more. Held out:
+I2C (+30 %) and the DMA-350 controller (+6 %); their top-20 critical registers match ORFS at 65 % /
+90 %. Full report: `docs/benchmarks/asap7.md`.
+
+**Interconnect, load and carry classes.** A technology can give every net a wire delay that grows
+with fan-out and design size (`wire:`), keep the fan-out delay in its own class
+(`load.separate_class`), and model the width-proportional (ripple) part of carry chains that logic
+synthesis leaves in long chained adders (`arch.adder_ripple_frac`, class `carry`). The calibration
+fits one factor per class and picks the size exponent.
+
+**`--critical-paths N`** prints the N most critical paths, one per endpoint bit, ranked by the
+slack of the final (calibrated) estimate; `--paths-out` writes them as JSON / CSV / text,
+`--path-details` adds the operator steps. Registers are named after their always-block variable.
+
+**Calibration cache.** `rtlq calibrate --cache` keeps the path vectors of every design: new
+designs are added incrementally, and changed truth values or weights re-fit in seconds. The truth
+CSV takes optional `incdirs`, `defines` and `weight` columns.
+
+**Front-end.** Verilog-2005 sources that use SystemVerilog keywords as names (`int`) are read
+again as Verilog-2005 when the SystemVerilog parse fails.
+
 **New companion tool `rtlphys/` (physically aware prediction for sub-10 nm nodes).** Yosys builds a
 bit-level operator graph of the RTL (SOG; AIG / XAG / AIMG variants; no technology mapping), each
 gate bound 1:1 to a standard cell; OpenROAD makes an automatic floorplan; DREAMPlace places it

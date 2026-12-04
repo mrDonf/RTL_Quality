@@ -151,10 +151,16 @@ def const_add_levels(K: int, n: int, ci) -> list:
 
 
 class Builder:
-    def __init__(self, nl: Netlist, tech: Tech, mode: str = "word"):
+    def __init__(self, nl: Netlist, tech: Tech, mode: str = "word", design_size: float | None = None):
+        """`design_size`: size of the whole design in bit-level gates (number of cells of the SOG
+        netlist), used by the interconnect model of the technology (`wire:`), if it has one."""
         self.nl = nl
         self.t = tech
         self.mode = mode
+        self.design_size = design_size
+        self.wire_k = tech.wire_size_factor(design_size)
+        self.sep_load = tech.separate_load
+        self.rip_frac = float(tech.arch.get("adder_ripple_frac", 0.0) or 0.0)
         self.g = TimingGraph()
         self.node_of: dict[int, int] = {}
         self.driver: dict[int, tuple] = {}
@@ -199,12 +205,37 @@ class Builder:
             return
         self.g.add_edge(u, v, float(d), float(lv), cell, self.g.tag(tag))
 
-    def drive(self, u, out_bit, d, lv, cell, tag):
-        """Edge from internal point u to the net of output bit (adds load delay)."""
+    def wire_delay(self, bit) -> float:
+        """Interconnect delay of the net of `bit` (0 when the technology has no `wire:` model)."""
+        if not self.wire_k:
+            return 0.0
+        return self.wire_k * self.t.wire_fanout_term(self.fanout.get(bit, 0))
+
+    def drive(self, u, out_bit, d, lv, cell, tag, rip=0.0):
+        """Edge from internal point u to the net of output bit (adds load and wire delay);
+        `rip`: ripple part of a carry chain (class `carry`)."""
         v = self.node(out_bit)
         if u is None or v is None:
             return
-        self.edge(u, v, d + self.t.load_delay(self.fanout.get(out_bit, 0)), lv, cell, tag)
+        ld = self.t.load_delay(self.fanout.get(out_bit, 0))
+        if self.sep_load:
+            self.g.add_edge(u, v, float(d), float(lv), cell, self.g.tag(tag), self.wire_delay(out_bit), ld, rip)
+        else:
+            self.g.add_edge(u, v, float(d + ld), float(lv), cell, self.g.tag(tag), self.wire_delay(out_bit),
+                            carry=rip)
+
+    def ripple(self, nbits: int) -> float:
+        """Ripple part of a variable carry chain over `nbits` bit positions (class `carry`)."""
+        return max(0, nbits) * self.t.g["fa_carry"] * self.rip_frac
+
+    def start(self, node, base: float, bit, kind: str, name: str, group: str, domain, phase=0.0, cell=-1):
+        """Startpoint launched at `base` (clk->Q, access time, input delay) on the net of `bit`."""
+        ld = self.t.load_delay(self.fanout.get(bit, 0)) if isinstance(bit, int) else 0.0
+        if self.sep_load:
+            sp = StartPoint(node, base, kind, name, group, domain, phase, cell, self.wire_delay(bit), ld)
+        else:
+            sp = StartPoint(node, base + ld, kind, name, group, domain, phase, cell, self.wire_delay(bit))
+        self.g.starts.append(sp)
 
     def ext(self, bits, width, signed):
         bits = list(bits[:width])
@@ -390,8 +421,15 @@ class Builder:
                 self.node(b)
                 continue
             v = self.node(b)
-            arr = self.t.input_delay + self.t.load_delay(self.fanout.get(b, 0))
-            self.g.starts.append(StartPoint(v, arr, "input", nl.bit_name(b), nl.bit_base(b), None))
+            self.start(v, self.t.input_delay, b, "input", nl.bit_name(b), nl.bit_base(b), None)
+        qsrc = {}
+        for c in nl.cells:
+            if (_is_ff(c.type) or _is_latch(c.type)) and c.src:
+                f, l0, _ = c.src[0]
+                for b in c.conns.get("Q", []):
+                    if isinstance(b, int):
+                        qsrc[b] = (f, l0)
+        nl.name_registers(qsrc)
         for c in nl.cells:
             self._build_cell(c)
         # primary outputs -> endpoints
@@ -630,9 +668,8 @@ class Builder:
                 for i, b in enumerate(bits):
                     v = self.node(b)
                     if v is not None:
-                        arr = cko + self.t.load_delay(self.fanout.get(b, 0))
-                        self.g.starts.append(StartPoint(v, arr, "blackbox", self.nl.bit_name(b),
-                                                        self.nl.bit_base(b), dom, phase, c.idx))
+                        self.start(v, cko, b, "blackbox", self.nl.bit_name(b), self.nl.bit_base(b), dom,
+                                   phase, c.idx)
                         n_out += 1
             else:
                 for i, b in enumerate(bits):
@@ -930,7 +967,7 @@ class Builder:
             d, lv = self.carry_bit(n - 1)
         d *= self.t.override_factor("cmp", n, d)
         h = self.hub(list(a) + list(b), c.idx, f"compare {n}b")
-        self.drive(h, y[0], d, lv, c.idx, f"compare {n}b ({c.type[1:]})")
+        self.drive(h, y[0], d, lv, c.idx, f"compare {n}b ({c.type[1:]})", 0.0 if const_b else self.ripple(n))
 
     # -------------------------------------------------------- arithmetic
     def _adder(self, c: Cell, a, b, n, ci_bits, invert_b, ys, cos, xs, name):
@@ -969,10 +1006,10 @@ class Builder:
             extra = g["inv"] if invert_b is None else 0.0   # variable B inversion (BI)
             for i, yb in enumerate(ys[:n]):
                 d, lv = self.adder_bit(i)
-                self.drive(pref[i], yb, d * f + extra, lv, c.idx, tag)
+                self.drive(pref[i], yb, d * f + extra, lv, c.idx, tag, self.ripple(i))
             for i, cb in enumerate(cos[:n]):
                 d, lv = self.carry_bit(i)
-                self.drive(pref[i], cb, d * f + extra, lv, c.idx, tag + " carry")
+                self.drive(pref[i], cb, d * f + extra, lv, c.idx, tag + " carry", self.ripple(i + 1))
             # carry-in enters the prefix tree directly (no propagate/generate stage)
             for cb in ci_var:
                 cn = self.node(cb)
@@ -1146,7 +1183,7 @@ class Builder:
         for i, yb in enumerate(y):
             stages = n - i if c.type in ("$div", "$divfloor") else n
             stages = max(1, min(n, stages))
-            self.drive(h, yb, stages * stage_d * f, stages * stage_lv, c.idx, tag)
+            self.drive(h, yb, stages * stage_d * f, stages * stage_lv, c.idx, tag, stages * self.ripple(m))
         self.stats["_dividers"] += 1
 
     def _pow(self, c: Cell):
@@ -1499,9 +1536,8 @@ class Builder:
         for i, qb in enumerate(Q):
             qn = self.node(qb)
             if qn is not None:
-                arr = self.t.clk_to_q + self.t.load_delay(self.fanout.get(qb, 0))
-                self.g.starts.append(StartPoint(qn, arr, kind, self.nl.reg_name(qb), self.nl.reg_base(qb),
-                                                dom, phase, c.idx))
+                self.start(qn, self.t.clk_to_q, qb, kind, self.nl.reg_name(qb), self.nl.reg_base(qb), dom,
+                           phase, c.idx)
             if i >= len(D):
                 continue
             ep_node = self.vnode()
@@ -1563,9 +1599,8 @@ class Builder:
                 for i, db in enumerate(data):
                     v = self.node(db)
                     if v is not None:
-                        arr = (acc if style == "sram" else self.t.clk_to_q) + self.t.load_delay(self.fanout.get(db, 0))
-                        self.g.starts.append(StartPoint(v, arr, "mem", self.nl.bit_name(db), self.nl.bit_base(db),
-                                                        dom, phase, c.idx))
+                        self.start(v, acc if style == "sram" else self.t.clk_to_q, db, "mem", self.nl.bit_name(db),
+                                   self.nl.bit_base(db), dom, phase, c.idx)
                 ins = list(addr) + ([REN[p]] if p < len(REN) else [])
                 ep = self.vnode()
                 d = 0.0 if style == "sram" else mux_d

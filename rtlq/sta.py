@@ -192,10 +192,17 @@ class STA:
             self.in_e[g.e_dst[e]].append(e)
             self.out_e[g.e_src[e]].append(e)
         self.disabled = bytearray(m)
-        self.ed, self.tg = g.scaled(getattr(tech, "class_scale_list", None) or [1.0] * 6)
+        sc = getattr(tech, "class_scale_list", None) or [1.0] * 8
+        self.ed, self.tg = g.scaled(sc)
+        self.wire_scale = sc[6] if len(sc) > 6 else 1.0
+        self.load_scale = sc[7] if len(sc) > 7 else 1.0
         self.loops: list[list[int]] = []
         self.order = self._topo()
         self.start_of = {sp.node: sp for sp in g.starts}
+
+    def start_arrival(self, sp) -> float:
+        """Launch time of a startpoint (its wire and load parts scaled like the edges)."""
+        return sp.arrival + sp.wire * self.wire_scale + sp.load * self.load_scale
 
     # ------------------------------------------------------------ ordering
     def _topo(self) -> list:
@@ -360,8 +367,9 @@ class STA:
         pe = [-1] * n
         eff = list(self.ed) if eff_ref is None else list(eff_ref)
         for sp in starts:
-            if sp.arrival > arr[sp.node]:
-                arr[sp.node] = sp.arrival
+            a0 = sp.arrival + sp.wire * self.wire_scale + sp.load * self.load_scale
+            if a0 > arr[sp.node]:
+                arr[sp.node] = a0
         dis = self.disabled
         esrc = g.e_src
         ed = self.ed if eff_ref is None else eff_ref

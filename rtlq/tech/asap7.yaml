@@ -1,0 +1,117 @@
+name: asap7
+description: ASAP7 7.5-track RVT, FF corner (OpenROAD-flow-scripts BC corner, its
+  DONT_USE cells excluded); extracted by rtlq techgen at an FO3 load
+time_unit: ps
+gates:
+  inv: 11.62
+  buf: 17.46
+  nand2: 12.44
+  nor2: 12.86
+  and2: 18.62
+  or2: 19.31
+  xor2: 28.0
+  xnor2: 28.22
+  aoi21: 12.23
+  oai21: 11.7
+  fa_sum: 56.0
+  fa_carry: 22.3
+  mux2: 30.8
+  mux2_sel: 35.42
+load:
+  fanout_delay: 2.56
+  max_fanout: 8
+  buffer_branching: 4
+  separate_class: true
+sequential:
+  clk_to_q: 50.78
+  setup: 5.99
+  enable_mux: true
+  sync_reset_gate: true
+source_cells:
+  inv: INVx1_ASAP7_75t_R
+  buf: BUFx2_ASAP7_75t_R
+  nand2: NAND2x1_ASAP7_75t_R
+  nor2: NOR2x1_ASAP7_75t_R
+  and2: AND2x2_ASAP7_75t_R
+  or2: OR2x2_ASAP7_75t_R
+  xor2: XOR2x2_ASAP7_75t_R
+  xnor2: XNOR2x2_ASAP7_75t_R
+  aoi21: AOI21x1_ASAP7_75t_R
+  oai21: OAI21x1_ASAP7_75t_R
+  fa_carry: MAJx2_ASAP7_75t_R
+  dff: DFFHQx4_ASAP7_75t_R
+wire:
+  unit_ps: 1.0
+  fanout_model: sqrt
+  fanout_cap: 64
+  size_ref: 10000.0
+  size_exp: 0.5
+constraints:
+  clock_period: 500.0
+arch:
+  adder_ripple_frac: 0.1
+calibration:
+  modes:
+    word:
+      class_scale:
+        logic: 0.8436
+        xor: 0.5356
+        arith: 1.1892
+        mult: 1.1106
+        mux: 0.7023
+        seq: 0.8742
+        wire: 0.8938
+        load: 0.6171
+        carry: 1.277
+      wire_size_exp: 0.0
+      uncalibrated:
+        MAPE_pct: 26.94
+        pearson_R: 0.834
+        max_abs_err_pct: 168.4
+        bias_pct: 11.16
+      leave_one_out:
+        MAPE_pct: 12.8
+        pearson_R: 0.9348
+        max_abs_err_pct: 90.5
+        bias_pct: 2.56
+    sog:
+      class_scale:
+        logic: 1.2427
+        xor: 0.7549
+        arith: 1.0
+        mult: 1.0
+        mux: 0.7225
+        seq: 0.8205
+        wire: 0.9325
+        load: 0.5882
+        carry: 1.0
+      wire_size_exp: 0.25
+      uncalibrated:
+        MAPE_pct: 27.09
+        pearson_R: 0.905
+        max_abs_err_pct: 301.0
+        bias_pct: 14.74
+      leave_one_out:
+        MAPE_pct: 17.07
+        pearson_R: 0.9514
+        max_abs_err_pct: 270.3
+        bias_pct: 1.85
+  ensemble_weight_word: 0.8
+  ensemble_leave_one_out:
+    MAPE_pct: 12.35
+    pearson_R: 0.9398
+    max_abs_err_pct: 92.1
+    bias_pct: 2.42
+  n_designs: 86
+  classes:
+  - logic
+  - xor
+  - arith
+  - mult
+  - mux
+  - seq
+  - wire
+  - load
+  - carry
+  reference: OpenROAD-flow-scripts ASAP7 RVT BC, reg2reg after CTS + global route,
+    86 designs

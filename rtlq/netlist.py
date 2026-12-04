@@ -188,6 +188,48 @@ class Netlist:
         e = self._bitname.get(bit)
         return e[2] if e else f"n{bit}"
 
+    def name_registers(self, qsrc: dict) -> None:
+        """Pick the name of flip-flop output bits from their source location: `qsrc` maps a Q bit
+        to the (file, line) of its flip-flop (the always block).  The register is the variable
+        assigned in that block, so among the public aliases of the bit the one declared in the
+        same file, nearest before that line, wins (a port or `assign` alias of the same bits is
+        declared elsewhere); this is also the name synthesis gives the flip-flop instance."""
+        if not qsrc:
+            return
+        best: dict[int, tuple] = {}
+        for name, nn in self.netnames.items():
+            if int(nn.get("hide_name", 0)) == 1 or name.startswith("$"):
+                continue
+            bits = nn.get("bits", [])
+            if not any(isinstance(b, int) and b in qsrc for b in bits):
+                continue
+            attrs = nn.get("attributes", {})
+            srcs = parse_src(attrs.get("src"))
+            if not srcs:
+                continue
+            f, l0, _ = srcs[0]
+            offset = parse_param(attrs.get("offset", 0)) if "offset" in attrs else 0
+            offset = offset if isinstance(offset, int) else 0
+            upto = parse_param(attrs.get("upto", 0)) if "upto" in attrs else 0
+            upto = upto if isinstance(upto, int) else 0
+            w = len(bits)
+            clean = name.lstrip("\\")
+            for i, b in enumerate(bits):
+                if not isinstance(b, int) or b not in qsrc:
+                    continue
+                ff_f, ff_l = qsrc[b]
+                same = f == ff_f
+                score = (0 if same else 1, 0 if (same and l0 <= ff_l) else 1, (ff_l - l0) if same and l0 <= ff_l else 0,
+                         -clean.count("."), len(clean))
+                cur = best.get(b)
+                if cur is None or score < cur[0]:
+                    idx = (offset + (w - 1 - i)) if upto else (offset + i)
+                    label = clean if (w == 1 and offset == 0) else f"{clean}[{idx}]"
+                    best[b] = (score, label, clean)
+        for b, (score, label, clean) in best.items():
+            if score[0] == 0:                # only when a declaration in the flip-flop's own file exists
+                self._reg[b] = (score, label, clean)
+
     def reg_name(self, bit) -> str:
         """Name of a register output bit: the deepest public alias, i.e. the variable as declared
         in its own module (port/assign aliases in parent scopes are shallower)."""

@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .cpu import limit_cpus
@@ -147,6 +147,9 @@ class FrontendOptions:
     booth: bool = True               # SOG only: Booth-encode multipliers before techmap
     timeout: float = 900.0
     keep_temp: bool = False
+    # read .v files as Verilog-2005 (read_verilog without -sv): set automatically when the
+    # SystemVerilog parse fails, e.g. on a Verilog-2005 name that is a SystemVerilog keyword
+    verilog_2005: bool = False
 
 
 @dataclass
@@ -199,7 +202,8 @@ def read_commands(files: list[str], opts: FrontendOptions) -> list[str]:
         # read_verilog does not unquote -I arguments: pass the bare (forward-slash) path
         iflags = " ".join("-I " + str(Path(d).resolve()).replace("\\", "/") for d in opts.include_dirs)
         for f in files:
-            lines.append(f"read_verilog -sv {dflags} {iflags} {_q(f)}".replace("  ", " "))
+            sv = "" if (opts.verilog_2005 and str(f).lower().endswith((".v", ".vh"))) else "-sv"
+            lines.append(f"read_verilog {sv} {dflags} {iflags} {_q(f)}".replace("  ", " "))
     # without -check, read_verilog keeps instances of unknown modules as black-box cells
     # (rtlq infers their port directions from connectivity)
     chk = "" if opts.ignore_unknown_modules else "-check "
@@ -521,6 +525,10 @@ def run_frontends(files: list[str], modes, opts: FrontendOptions | None = None) 
             msg += "\n(hint: --ignore-unknown-modules treats modules without a definition as black boxes)"
         if not opts.keep_temp:
             shutil.rmtree(workdir, ignore_errors=True)
+        if ("syntax error" in msg and not opts.verilog_2005 and not use_slang(files, opts)
+                and any(str(f).lower().endswith(".v") for f in files)):
+            # Verilog-2005 sources may use SystemVerilog keywords as names (`int`, `logic`, `bit`)
+            return run_frontends(files, modes, replace(opts, verilog_2005=True))
         raise YosysError(f"Yosys front-end failed:\n{msg}")
     warnings = list(stub_info)
     seen = set()

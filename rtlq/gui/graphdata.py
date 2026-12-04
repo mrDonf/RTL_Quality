@@ -305,7 +305,7 @@ def _collect_pairs(rep, mode, ctx, ix, res, pairs, only_src=None):
             cells = [g.e_cell[e] for e in er.edges if g.e_cell[e] >= 0 and g.e_cell[e] not in ix.seq_cells]
             pairs[key] = p = {
                 "id": f"{key[0]}→{key[1]}", "from": key[0], "to": key[1], "slack": sl, "bits": 0,
-                "delay": _num((er.arrival - er.start.arrival) * rt), "arrival": _num(er.arrival * rt),
+                "delay": _num((er.arrival - ctx.sta.start_arrival(er.start)) * rt), "arrival": _num(er.arrival * rt),
                 "ops": len(set(cells)), "levels": _num(sum(g.e_lv[e] for e in er.edges)),
                 "from_signal": er.start.signal, "to_signal": er.ep.signal, "note": er.note,
                 "cycles": er.cycles, "cdc": False, "clock": clk}
@@ -313,7 +313,7 @@ def _collect_pairs(rep, mode, ctx, ix, res, pairs, only_src=None):
         if sl < p["slack"]:
             rt = _ratio(rep, mode, _clock_of(ctx, er.ep))
             cells = [g.e_cell[e] for e in er.edges if g.e_cell[e] >= 0 and g.e_cell[e] not in ix.seq_cells]
-            p.update(slack=sl, delay=_num((er.arrival - er.start.arrival) * rt), arrival=_num(er.arrival * rt),
+            p.update(slack=sl, delay=_num((er.arrival - ctx.sta.start_arrival(er.start)) * rt), arrival=_num(er.arrival * rt),
                      ops=len(set(cells)), levels=_num(sum(g.e_lv[e] for e in er.edges)),
                      from_signal=er.start.signal, to_signal=er.ep.signal, note=er.note, cycles=er.cycles)
     for er in res["cdc"]:
@@ -358,8 +358,8 @@ def overview(rep, mode=None, n_end: int = 16, n_src: int = 3, focus: str | None 
             best: dict = {}
             for v, d in dist.items():
                 sp = ix.start_of.get(v)
-                if sp is not None and sp.arrival + d > best.get(sp.group, NEG):
-                    best[sp.group] = sp.arrival + d
+                if sp is not None and ctx.sta.start_arrival(sp) + d > best.get(sp.group, NEG):
+                    best[sp.group] = ctx.sta.start_arrival(sp) + d
             ranked = [s for s, _ in sorted(best.items(), key=lambda kv: -kv[1])[:(n_src * 2 if focus else n_src)]]
             crit = by_group[E]["start_group"] if E in by_group else None
             # the ranking is an approximation: the engine's own critical source is always shown
@@ -474,8 +474,8 @@ def ops_view(rep, mode=None, end: str | None = None, start: str | None = None, m
         sbit = g.bit_of[u]
         if sp is not None:
             skey = ("src", sp.group)
-            s = srcs.setdefault(sp.group, {"arr": sp.arrival, "signals": set(), "kind": sp.kind})
-            s["arr"] = max(s["arr"], sp.arrival)
+            s = srcs.setdefault(sp.group, {"arr": ctx.sta.start_arrival(sp), "signals": set(), "kind": sp.kind})
+            s["arr"] = max(s["arr"], ctx.sta.start_arrival(sp))
             s["signals"].add(sp.signal)
         elif sbit >= 0:
             a = ix.driver.get(sbit)
