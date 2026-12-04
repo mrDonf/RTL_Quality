@@ -11,6 +11,17 @@ Reference: OpenROAD-flow-scripts, ASAP7 7.5-track RVT, BC (FF) corner, flat synt
 
 rtlq: `--tech asap7 --ignore-io`. Errors are **leave-one-out** (each design predicted by a calibration fitted on all the others), `error = rtlq / reference - 1`.
 
+## How this calibration was built
+
+The general method is in [README section 3.6](../../README.md#36-step-5-calibration-and-ensemble). For ASAP7:
+
+1. **Cell delays.** `rtlq techgen` on the ASAP7 RVT FF Liberty files, without the cells ORFS may not use (`--dont-use "*x1p*_ASAP7* *xp*_ASAP7* SDF* ICG*"`); interconnect model `wire:` (square root of the fan-out), fan-out load in its own class, `arch.adder_ripple_frac: 0.1`.
+2. **Reference runs.** Every design through ORFS (synthesis, floorplan, placement, CTS, global route) at a clock of 0.75 x the raw rtlq estimate; minimum period = period - worst setup slack over the register data pins (asynchronous-reset recovery checks excluded). Runs whose timing was not valid (no clock found, failed step) were fixed and run again, not dropped.
+3. **Designs.** 86 designs: 38 generated families (MAC arrays, crossbars, FIR, ChaCha, sorters, register-file datapaths, DMA controllers, FFT, CRC, dividers) at several sizes, the 6 ORFS example designs, 11 public cores (sources and commits in [asap7_public_designs.md](asap7_public_designs.md)) and the 31 small benchmarks of `examples/bench`.
+4. **Weights.** Designs below 8k cells count 0.35 (their period is short, so a few gates move the error a lot) and the real-world cores (ORFS designs, public cores) count 2, so the factors follow real RTL rather than the generated families.
+5. **Fit.** `rtlq calibrate --truth truth.csv --tech asap7 --ignore-io --cache cache.json --embed rtlq/tech/asap7.yaml`: one factor per delay class for each representation, the wire size exponent, the ensemble weight, and the leave-one-out error reported below.
+6. **Held out.** I2C and DMA-350 were never in the calibration; they are the test of section 5.
+
 ## 1. Minimum period, leave-one-out
 
 Unweighted over all designs (the calibration itself weights designs below 8k cells by 0.35 and the real-world RTL by 2).

@@ -30,11 +30,6 @@
 
 A step-by-step description of the flow, with diagrams, is in **[docs/flow.md](docs/flow.md)**.
 
-For nodes below 10 nm, where the wires decide a large part of the period, the companion tool
-**[rtlphys](rtlphys/README.md)** places a bit-level operator graph of the RTL with DREAMPlace,
-times it with OpenSTA (placement parasitics), maps congestion back to RTL lines, and adds a
-desktop app and a Claude review agent.
-
 ---
 
 ## 1. Overview
@@ -65,16 +60,13 @@ The tool combines two parts:
 > (parallel-prefix adders, Booth/Wallace multipliers). LUTs, carry chains, DSP blocks and other FPGA
 > structures are never used as a reference for timing, for reasoning or for logic synthesis.
 
-<p align="center"><img src="docs/img/app-reg2reg.png" alt="rtlq desktop app: register-to-register graph of an APB I2C controller, coloured by slack, with the endpoints ranked by slack" width="860"></p>
-<p align="center"><sub>The desktop app (<code>rtlq gui</code>, section 6.9) on an APB I2C controller: registers and
-ports are nodes, an edge is a combinational path coloured by its slack.</sub></p>
-
 ## 2. Features
 
 * **Input:** Verilog-2005 and full SystemVerilog (packages, structs, interfaces, `unique case`, ...)
   through yosys-slang; simulator-style file lists (`-f`/`-F`, `-v`, `-y`, `+incdir+`, `+define+`,
   `$VAR`); multi-file, multi-module designs; undefined modules as black boxes.
-* **Timing:** minimum period and Fmax, top-K paths (one per endpoint), WNS/TNS, multiple clocks
+* **Timing:** minimum period and Fmax, top-K paths (one per endpoint; `--critical-paths N` lists the N
+  most critical endpoint bits), WNS/TNS, multiple clocks
   with their own periods (gated / inverted / divided clocks traced to their root clock) and a CDC
   path report, black-box (macro / SRAM / IP) boundaries, combinational-loop detection, input/output
   delay constraints.
@@ -84,16 +76,13 @@ ports are nodes, an edge is a combinational path coloured by its slack.</sub></p
 * **Technologies:** NanGate45 and Sky130 HD built in (extracted from Liberty), plus `unit`
   (FO4-normalised). `rtlq techgen` builds a technology file from any `.lib`, and every cell delay can
   be overridden.
-* **Calibration:** `rtlq calibrate` fits 6 physically meaningful factors to your own synthesis
-  results and reports the leave-one-out error.
+* **Calibration:** `rtlq calibrate` fits one delay factor per delay class (9 classes) to the timing
+  of your own synthesis or place-and-route runs and reports the leave-one-out error (section 3.6).
 * **Reports:** text, JSON (for scripts and pipelines), and HTML with the source coloured by slack.
 * **Batch ranking:** `rtlq batch` analyses many RTL candidates in parallel and ranks them (timing pass@k).
 * **LLM:** a review whose exception claims are checked and kept advisory, with suggested RTL changes
   to shorten the critical path (`analyze --llm`); prompt/context export for any LLM or agent
   (`context --with-prompt`) whose answer is read back with `--llm-answer`.
-* **Desktop app:** `rtlq gui` (or the standalone `rtlq.exe` built by `packaging/build_app.py`) opens a
-  native window with the register-to-register graph, the operator graph of each path, the path
-  tables, the slack-coloured source and the suggestions.
 * **Resources:** uses **at most 4 CPUs** by default (affinity mask, inherited by Yosys and the workers).
 * **Easy to install:** only Python is needed. Yosys and the SystemVerilog front-end ship as a
   WebAssembly wheel that behaves the same on Linux, macOS and Windows.
@@ -172,18 +161,70 @@ Every delay is a combination of the **cell delays** in the technology file:
 
 ### 3.6 Step 5: Calibration and ensemble
 
-Each representation has 6 factors, one per **delay class** (`logic`, `xor`, `arith`, `mult`, `mux`,
-`seq`). The final value is a weighted geometric mean of the two representations:
+The raw model adds up **cell delays from the Liberty file**. A real flow does more than that:
+logic synthesis restructures and resizes, placement adds wires, repair adds buffers. The
+calibration measures, per kind of logic, how far the raw model is from a real flow, and corrects it
+with a few multipliers. It is fitted **once per technology and flow**; `rtlq analyze` then only
+applies it.
+
+**Delay classes.** Every delay in the timing graph belongs to one class, and the calibration has one
+factor per class and per representation (WORD, SOG):
+
+| Class | Delays it covers |
+|---|---|
+| `logic` | AND / OR / NAND / NOR / AOI / OAI gates, inverters, reductions, comparisons for equality |
+| `xor` | XOR / XNOR gates and trees (parity, CRC, bitwise XOR) |
+| `arith` | adders, subtractors, magnitude comparators (parallel-prefix carry logic) |
+| `mult` | multipliers, MACs, dividers (Booth, compression tree, final adder) |
+| `mux` | multiplexers, `case` / `if` chains, shifters, memory read ports |
+| `seq` | clock-to-Q and setup of flip-flops, enable and synchronous-reset gates |
+| `wire` | interconnect: per net, grows with fan-out and design size (technologies with a `wire:` model) |
+| `load` | fan-out load delay and buffer trees (with `load.separate_class: true`) |
+| `carry` | the part of a long carry chain that synthesis leaves as a ripple (`arch.adder_ripple_frac`) |
+
+**What `rtlq calibrate` does, step by step:**
+
+1. **Reference timing.** You give a CSV of designs and the minimum period your flow measured for each
+   (register to register, after synthesis or after place and route).
+2. **One rtlq run per design.** Front-end, WORD and SOG graphs and STA, with the raw cell delays
+   (all factors 1.0).
+3. **Path vectors.** For the worst path of each of the 12 most critical endpoint groups, the delay is
+   split by class: `period = (start + setup + Σ_k f_k · d_k) / N`, where `d_k` is the delay of class
+   `k` on the path, `f_k` its factor and `N` the multicycle window. Because other factors can make
+   another path critical, the STA is repeated with each factor doubled in turn and those paths are
+   collected too (dominated ones are dropped). With the vectors, the period of a design for any set
+   of factors is a maximum over a few dozen dot products: no new STA is needed while fitting.
+   `--cache` keeps them, so adding designs or changing reference values re-fits in seconds.
+4. **Fit.** For each representation, the factors minimise the mean squared **log error**
+   `ln(predicted / reference)` over the designs (each with its CSV `weight`), plus a small ridge
+   term `0.01 · Σ (ln f_k)²` that keeps every factor near 1.0 unless the data asks otherwise
+   (Nelder–Mead in log space; factors stay between 0.08 and 12). A log error treats +10 % and −10 %
+   alike and gives small and large designs the same say.
+5. **Interconnect exponent.** With a `wire:` model the fit is repeated for the design-size exponent
+   of the wire delay (0, 0.25, 0.5, 0.75, 1) and the best one is kept.
+6. **Leave-one-out.** Each design is predicted by a calibration fitted on all the *other* designs.
+   This is the error to expect on a design the calibration has never seen, and it is the
+   "expected error" printed by `rtlq analyze`.
+7. **Ensemble.** The two representations are combined with a weighted geometric mean, and `w` is
+   picked (0, 0.1, …, 1) for the lowest leave-one-out error:
 
 ```
 T = exp( w·ln T_word + (1 − w)·ln T_sog )
 ```
 
-The factors and `w` are fitted with Nelder–Mead on the log error, with a ridge term pulling them
-towards 1.0, and the **leave-one-out** error is reported. About 20–30 synthesised designs are
-enough. This replaces the black-box ML models of MasterRTL/RTL-Timer with a few explainable
-parameters. The built-in technology files ship with a calibration (fitted on the 31 designs of
-`examples/bench`), and the report prints the matching **expected error**.
+8. **Result.** A JSON with the factors, the exponent, `w`, the errors before calibration, after
+   calibration and leave-one-out, and the per-design predictions. `--embed` writes it into the
+   technology file.
+
+**When `rtlq analyze` uses it,** the delays of each class are multiplied by their factor before the
+STA, both representations are timed, and their minimum periods are combined with `w`. The critical
+paths are re-scaled the same way, so the worst path's slack equals the headline WNS.
+
+With a dozen parameters instead of a black-box regressor (as in MasterRTL / RTL-Timer), 20–30
+reference designs are enough, and every factor can be read physically (`mux 0.70`: synthesis builds
+muxes 30 % faster than the raw cell sum). The built-in NanGate45 calibration was fitted on the 31
+designs of `examples/bench` (14 % leave-one-out error); the ASAP7 one on 86 OpenROAD runs
+(10.7 % from 10k cells up, [report](docs/benchmarks/asap7.md)).
 
 ### 3.7 Step 6: LLM reasoning layer
 
@@ -240,10 +281,8 @@ pip install -e ".[llm]"         # drop [llm] if you do not need the LLM layer; a
 
 | Component | Needed for | How to get it |
 |---|---|---|
-| `anthropic` SDK | `analyze --llm`, *Ask Claude* in the GUI | `pip install -e ".[llm]"` (the install scripts already do this) |
-| Claude API key | `analyze --llm`, *Ask Claude* in the GUI | `export ANTHROPIC_API_KEY=...` |
-| `pywebview` | the desktop window of `rtlq gui` | `pip install -e ".[gui]"` (install.ps1 does this; `GUI=1 ./install.sh`) |
-| `pyinstaller` | building the standalone app | `pip install -e ".[build]"` |
+| `anthropic` SDK | `analyze --llm` | `pip install -e ".[llm]"` (the install scripts already do this) |
+| Claude API key | `analyze --llm` | `export ANTHROPIC_API_KEY=...` |
 | Native Yosys | faster than the WASM build on very large designs | `export RTLQ_YOSYS=/usr/local/bin/yosys` (needs the slang plugin for `.sv`) |
 
 ### Environment variables
@@ -279,8 +318,8 @@ rtlq batch examples/bench --jobs 4 --csv ranking.csv
 # 5. LLM review + suggested RTL changes (needs ANTHROPIC_API_KEY)
 rtlq analyze examples/bench/ripple_add32.v --llm
 
-# 6. Desktop app: Reg2Reg graph, operator graph, paths, source, suggestions
-rtlq gui examples/bench/alu32.v
+# 6. ASAP7 (calibrated on OpenROAD), the 20 most critical endpoint bits written to a CSV
+rtlq analyze -f examples/sv_mac/mac.f --top mac_top --tech asap7 --critical-paths 20 --paths-out top20.csv
 ```
 
 ## 6. Usage
@@ -295,7 +334,6 @@ rtlq gui examples/bench/alu32.v
 | `rtlq techgen` | Build a technology file (cell delays) from a Liberty `.lib` |
 | `rtlq calibrate` | Calibrate the model against your synthesis results |
 | `rtlq techs` | List the built-in technologies |
-| `rtlq gui` | Desktop application (native window; `--web` for the browser): register-to-register graph, operator graph, paths, annotated source, suggestions |
 
 `rtlq <command> -h` shows every option.
 
@@ -490,29 +528,39 @@ blackbox:         # instances of modules without a body (SRAM / IP macros, unkno
 
 ### 6.6 Calibrating to your flow
 
-Synthesise about 20–30 representative designs once with your own flow and library, record their
-minimum periods, then run:
+Section 3.6 explains what the calibration computes. To make your own:
+
+1. **Pick 20–30 designs** that look like the ones you will analyse (sizes, kinds of logic). More
+   designs, and more varied ones, give a more reliable leave-one-out error.
+2. **Run your flow once on each** (synthesis, or synthesis + place and route) and record the
+   register-to-register minimum period: `period − worst setup slack` over the register data pins.
+   Use a clock target tight enough that the tools optimise for speed.
+3. **Write the CSV and fit:**
 
 ```bash
 # truth.csv: name,files,top,period_ps   (separate several files with ';'; paths relative to the CSV)
-rtlq calibrate --truth truth.csv --tech mylib.yaml -o calib.json --embed mylib.yaml
+rtlq calibrate --truth truth.csv --tech mylib.yaml --cache cache.json -o calib.json --embed mylib.yaml
 ```
-
-The command prints the error before and after calibration and the leave-one-out error. `--embed`
-writes the calibration into the technology file so that every later `analyze` run uses it.
 
 Optional CSV columns: `incdirs` and `defines` (`;`-separated, `NAME=VALUE`) for multi-file designs, and
 `weight` (default 1) to emphasise the designs closest to the ones you will analyse.
 
-* **What is fitted:** one factor per delay class (`logic`, `xor`, `arith`, `mult`, `mux`, `seq`,
-  `wire`, `load`), on the log error, with a small ridge term towards 1.0, and the weight of the
-  word / SOG ensemble. Every factor stays physically meaningful (a delay multiplier).
+4. **Read the output:** per representation, the error before calibration, after calibration and
+   leave-one-out, the factor of every class and the chosen size exponent; then the ensemble weight
+   and its leave-one-out error. A factor far from 1 points at a model the flow does differently;
+   a design with a large leave-one-out error is unlike the others (look at its family).
+5. **Use it:** `--embed` writes the calibration into the technology file, so every later
+   `rtlq analyze --tech mylib.yaml` uses it and prints its leave-one-out error as the expected
+   error. Without `--embed`, pass the JSON with `rtlq analyze --calib calib.json`.
+
 * **Interconnect:** with `wire.unit_ps > 0` every net gets a wire delay
   `unit_ps * h(fanout) * (cells / size_ref) ^ size_exp`, `h` = sqrt or 1 + log2 of the fan-out
-  (capped), `cells` = number of cells of the SOG netlist. The calibration fits its factor and picks
-  `size_exp` on a grid, so that larger designs (longer average wires, more backend effects) get a
-  larger share of interconnect delay. `load.separate_class: true` keeps the fan-out / buffer-tree
-  delay in its own class (`load`) as well.
+  (capped), `cells` = number of cells of the SOG netlist. Larger designs (longer average wires,
+  more backend effects) get a larger share of interconnect delay. `load.separate_class: true`
+  keeps the fan-out / buffer-tree delay in its own class (`load`).
+* **Carry chains:** `arch.adder_ripple_frac` adds, to every variable adder, comparator and divider
+  stage, a delay proportional to its width (class `carry`), because timing-driven synthesis does not
+  build a full prefix tree for long chained arithmetic. The calibration fits its factor.
 * **Cache:** `--cache cache.json` stores the path vectors of every design. Later runs only analyse
   the designs that are not in it yet, and re-fit in seconds when the truth values or the weights
   change (`--rebuild` starts over, `--no-loo` skips the leave-one-out evaluation).
@@ -556,68 +604,6 @@ from rtlq.tech import Tech
 rep = analyze_design(["design.v"], Tech.load("nangate45"), top="my_top")
 print(rep.estimate["nominal_min_period_ps"], rep.estimate["critical_endpoint"])
 ```
-
-### 6.9 Desktop application
-
-rtlq has a graphical interface that runs as a **desktop application**: a native window (WebView2 on
-Windows, WebKit on macOS, GTK-WebKit2 or Qt on Linux), no web server, no network port. The page is
-loaded from memory and talks to the engine directly through the window's JavaScript bridge; files
-are picked and reports saved with the system dialogs.
-
-| Operators of the critical path (dark theme) | Suggested RTL changes |
-|---|---|
-| <img src="docs/img/app-operators-dark.png" alt="operator graph of the critical path: launching registers, operators with delay and slack, capturing register; the critical path in red" width="420"> | <img src="docs/img/app-suggestions.png" alt="suggestions tab: rule-based suggestions with RTL lines, share of the path delay and latency impact; Claude review actions" width="420"> |
-| **Source coloured by slack** | **New analysis** |
-| <img src="docs/img/app-source.png" alt="RTL source with each line coloured by the worst slack of its operators" width="420"> | <img src="docs/img/app-new-analysis.png" alt="new analysis form: design files, top module, technology, clock period" width="420"> |
-
-**Standalone app (no Python needed).** Build it once, then copy the folder or the zip to any
-Windows 10/11 machine (the WebView2 runtime ships with Windows):
-
-```bash
-pip install -e ".[gui,build]"
-python packaging/build_app.py --test     # -> dist/rtlq/rtlq.exe and dist/rtlq-<version>-windows-amd64.zip
-```
-
-`dist/rtlq/` (about 150 MB) contains Python, the engine, Yosys + yosys-slang (WebAssembly) and the
-GUI; `rtlq.exe` runs Yosys as its own child process, so nothing else is installed. Start it by
-double-clicking, or with a design: `rtlq.exe -f rtl.f --top core --clock 2000`. `--test` opens the
-built app on `examples/bench/alu32.v`, checks the views and closes it. The same script builds a
-macOS or Linux app on those systems.
-
-**From the Python install:**
-
-```bash
-pip install -e ".[gui]"                         # pywebview (the installers do this on Windows)
-rtlq gui                                        # the window opens on an empty form
-rtlq gui examples/bench/alu32.v                 # fills the form and starts the analysis at once
-rtlq gui -f rtl.f --top core --clock 2000 --tech sky130hd     # same options as `rtlq analyze`
-rtlq-gui examples/bench/alu32.v                 # same, without a console window (Windows launcher)
-rtlq gui --web                                  # no desktop window: serve the same page to your browser
-```
-
-`--web` starts a small local web server instead (standard library only, bound to `127.0.0.1`, every
-request needs the random token printed in the address, the `Host` header is checked); use it on a
-machine without a desktop session. `--no-run` fills the form without starting the analysis.
-Preferences (theme, language, last form) are kept in `%APPDATA%\rtlq\gui.json`
-(`~/.config/rtlq/gui.json`).
-
-| View | What it shows |
-|---|---|
-| **Reg2Reg** | Registers, memories and ports are nodes; an edge is a combinational path between two of them, labelled with its slack and coloured by it. It starts with the most critical endpoints and their slowest sources. Click a node or edge to inspect it, double-click an edge for the operators between the two registers, use *More sources* / *Show what it feeds* to expand a node. |
-| **Operators** | The operator graph of one endpoint (or of one start → end pair): launching registers on the left, the operators (`+`, `×`, `mux`, `==`, `<<`, ...) in the middle, the capturing register on the right. Each operator shows its width, its own delay, its slack and its RTL lines; the critical path is red, dashed links are structural (inverters and AND/OR chains that the model merges into one tree). |
-| **Paths** | The step table of the current view and of the top critical paths (delay, arrival, operator, RTL line, signal). A row opens the RTL line. |
-| **Source** | The RTL coloured by the worst slack of the operators on each line, with the selected operator's lines highlighted. |
-| **Suggestions** | How to change the RTL to shorten the critical paths; rtlq never edits the design. Rule-based suggestions come from the paths themselves (no LLM): a bit-serial chain written as a loop, a priority if / else-if chain, a multiplier, MAC or divider that fills the cycle, arithmetic in series, a shift amount computed in the same cycle, deep control logic, an input-port path; each with its RTL lines, its share of the path delay, whether the fix changes latency and a pattern of the change. *Ask Claude* adds a design-specific review (after a confirmation, since the RTL is sent to the Claude API); *Copy the prompt* / *Paste an answer* do the same with any other LLM. Selecting an operator lists the suggestions that concern its lines. |
-
-Other features: a file browser and a `.f` file-list reader, the technology / clock / top / defines /
-exceptions form, keyboard shortcuts (`F` fit, `C` critical path, `Esc` clear, `1`-`5` tabs), a
-**what-if** button that re-times the design with a false path without a new
-Yosys run (about a second on a 10 k-cell design; *Undo* returns to the previous result), HTML / JSON export, light and dark
-themes, English and Vietnamese. Slack and delay values in all views use the same ensemble scaling
-as the headline estimate, so the worst edge into an endpoint carries that endpoint's slack. The
-graphs are drawn from the word-level operator model (the SOG model is only used for the estimate).
-Large designs stay interactive: on the 107 k-node DMA-350 every view is computed in under a second,
-and the operator graph keeps the most critical operators (`Max operators`, default 220).
 
 ## 7. Measured accuracy
 
@@ -678,7 +664,32 @@ and DDR4 has an endpoint correlation of 0.98 but a different critical endpoint (
 `u_sched.act_block_s_q` versus Vivado's `act_timer_q`). The linear map exists only in the
 measurement scripts and is not part of the engine.
 
-### 7.5 Improvements driven by the measurements
+### 7.5 D. ASAP7 against OpenROAD (86 designs, 2 held out)
+
+Reference: OpenROAD-flow-scripts on ASAP7 (RVT, FF corner), register-to-register minimum period
+after CTS + global route. The calibration (section 3.6) was fitted on 86 designs: generated
+families at several sizes, the 6 ORFS designs, 11 widely used public cores (cv32e40p, biriscv,
+Rocket, OpenCores cores, SHA-256/512, an AXI crossbar) and the 31 benchmarks.
+
+| Leave-one-out | Designs | MAPE | Bias |
+|---|---:|---:|---:|
+| Designs of 10k cells and more | 52 | **10.7%** | +1.7% |
+| Real-world cores (ORFS + public) | 17 | 13.6% | +5.9% |
+| All designs | 86 | 14.6% | +4.5% |
+| Without calibration | 86 | 27% | |
+
+| Held out | rtlq | ORFS after synthesis | after CTS + global route | after detailed route | rtlq time / ORFS time |
+|---|---:|---:|---:|---:|---:|
+| APB I2C (13k cells) | 637 ps | 559 ps (+14%) | 490 ps (+30%) | 483 ps (+32%) | 3 s / 14 min |
+| DMA-350 (108k cells) | 2376 ps | 2720 ps (−13%) | 2240 ps (+6%) | 2209 ps (+8%) | 29 s / 1.9 h |
+
+Top-20 critical registers shared with ORFS after detailed route: 65% (I2C) and 90% (DMA-350); the
+ORFS worst register is rtlq's #1 (I2C) and #2 (DMA-350, #1 when the identical channel instances are
+grouped). Errors by size and design family, the fitted factors, the critical-path comparison with
+Vivado and the known weak spots (parallel CRC, ChaCha rounds) are in
+**[docs/benchmarks/asap7.md](docs/benchmarks/asap7.md)**.
+
+### 7.6 Improvements driven by the measurements
 
 Analysing the discrepancies on the 3 real designs led to model improvements, all at the ASIC
 standard-cell level: inverter absorption through De Morgan (including the absorption law in the
@@ -687,7 +698,7 @@ modelling constant-data shifts as decoders, dropping redundant `case` default br
 optimisation, `$bwmux` support, and naming registers after their declarations. Together these
 reduced the error on DMA-350 / I2C / DDR4 from **+16% / +31% / +31%** to **+9% / +8% / +11%**.
 
-### 7.6 Installation testing
+### 7.7 Installation testing
 
 A clean install with `install.sh` on Ubuntu 24.04 / Python 3.12 takes about 25 seconds. All tests
 pass there and the results match
@@ -735,18 +746,17 @@ RTL_Quality/
 │   ├── advise.py            # rule-based RTL change suggestions from the critical paths (no LLM)
 │   ├── llm.py               # review, suggested RTL changes, context export (Claude or any LLM)
 │   ├── cpu.py               # CPU budget (affinity + thread limits)
-│   ├── gui/                 # `rtlq gui`: desktop window, graph data, API, single-page front end (+ --web server)
 │   ├── prompts/             # AI prompts: system/user prompts, JSON schemas
-│   └── tech/                # nangate45.yaml, sky130hd.yaml, unit.yaml
+│   └── tech/                # nangate45.yaml, sky130hd.yaml, asap7.yaml, unit.yaml
 ├── docs/
 │   ├── flow.md              # how the tool works, step by step, with diagrams
+│   ├── benchmarks/          # asap7.md: accuracy against OpenROAD (86 designs) and Vivado
 │   ├── img/                 # black-and-white flow diagrams (SVG)
 │   └── make_diagrams.py     # regenerates the diagrams
 ├── examples/
 │   ├── bench/               # 31 benchmark designs (generated by make_bench.py)
 │   └── sv_mac/              # multi-file SystemVerilog example + file list + exceptions
-├── tests/                   # pytest (engine, front-end, GUI back end, offline LLM with canned responses)
-├── packaging/               # build_app.py (standalone desktop app with PyInstaller), icon
+├── tests/                   # pytest (engine, front-end, calibration, offline LLM with canned responses)
 ├── install.sh / install.ps1 # one-command installers (Linux/macOS, Windows)
 └── pyproject.toml
 ```

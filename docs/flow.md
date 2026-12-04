@@ -104,8 +104,8 @@ modelled as the circuit a timing-driven synthesis run would build from standard 
 * shifters as barrel shifters, constant-data shifts as decoders;
 * fan-out as a load delay plus a buffer tree for large fan-out.
 
-Every delay belongs to one of six **delay classes** (`logic`, `xor`, `arith`, `mult`, `mux`,
-`seq`); the calibration scales each class (section 5). The full table of models is in the
+Every delay belongs to one of nine **delay classes** (`logic`, `xor`, `arith`, `mult`, `mux`,
+`seq`, `wire`, `load`, `carry`); the calibration scales each class (section 5). The full table of models is in the
 [README](../README.md#34-step-3-timing-graph-and-asic-delay-models).
 
 Sequential elements become startpoints and endpoints:
@@ -166,10 +166,11 @@ delay per period. The report keeps one path per endpoint group (signal name, or 
 ![rtlq estimate](img/estimate.svg)
 
 **Calibration.** Each technology file ships with a calibration (or `--calib` gives another one,
-made by `rtlq calibrate` from your own synthesis results). For each representation it holds six
-factors, one per delay class; they **scale the cell delays** of that class before the graph is
+made by `rtlq calibrate` from your own synthesis results). For each representation it holds one
+factor per delay class; they **scale the cell delays** of that class before the graph is
 built. It also holds the ensemble weight `w` and the leave-one-out error measured when it was
-fitted.
+fitted. How the factors are fitted is described step by step in
+[README section 3.6](../README.md#36-step-5-calibration-and-ensemble).
 
 **Ensemble.** For every clock, the minimum periods of the two models are combined with a weighted
 geometric mean:
@@ -252,8 +253,7 @@ to change. The tool does not apply them: the designer edits the RTL and runs the
 measure the effect.
 
 Without API access, `rtlq context --with-prompt` exports the same instructions, context and answer
-schema for any LLM or agent; `rtlq analyze --llm-answer answer.json` (or *Paste an answer* in
-`rtlq gui`) reads its JSON answer back through the same checks.
+schema for any LLM or agent; `rtlq analyze --llm-answer answer.json` reads its JSON answer back through the same checks.
 
 In the JSON report the review is under `llm`: `review` (the raw answer, with `optimizations`),
 `exception_proposals` (each with `status` `proposed` or `rejected` and the reason),
@@ -275,5 +275,4 @@ In the JSON report the review is under `llm`: `review` (the raw answer, with `op
 | Reports | `rtlq/report.py` | `format_text`, `format_html` |
 | Rule-based RTL change suggestions | `rtlq/advise.py` | `suggest`, `path_hints` |
 | LLM review, suggested RTL changes | `rtlq/llm.py` | `review`, `build_context`, `build_review_prompt`, `parse_answer` |
-| Graphical interface | `rtlq/gui/` | `server.serve`, `graphdata.overview`, `graphdata.ops_view` |
 | Prompts and schemas | `rtlq/prompts/` | see [its README](../rtlq/prompts/README.md) |

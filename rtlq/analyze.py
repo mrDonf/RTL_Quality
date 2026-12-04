@@ -144,7 +144,7 @@ def _path_report(rank, r: EndpointResult, sta, nl) -> PathReport:
 @dataclass
 class GraphContext:
     """Objects behind a ModelResult, kept only on request (`keep_graph`) for interactive viewers
-    (rtlq gui): the netlist, the timing graph, the STA and its per-endpoint results."""
+    and scripts: the netlist, the timing graph, the STA and its per-endpoint results."""
     nl: Netlist
     tech: Tech
     builder: Builder

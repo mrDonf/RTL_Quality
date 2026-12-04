@@ -51,7 +51,7 @@ def find_yosys() -> list[str]:
     if env:
         return [env]
     if getattr(sys, "frozen", False):
-        # packaged desktop app (PyInstaller): the app's own executable runs the bundled YoWASP Yosys
+        # frozen build (PyInstaller): its own executable runs the bundled YoWASP Yosys
         return [sys.executable, FROZEN_YOSYS_FLAG]
     exe = shutil.which("yosys")
     if exe:
@@ -265,7 +265,7 @@ def _run_yosys(script: str, workdir: str, name: str, timeout: float) -> tuple[in
     fwd = lambda p: str(Path(p).resolve()).replace("\\", "/")  # noqa: E731  (WASI needs forward slashes)
     cmd = find_yosys() + ["-q", "-l", fwd(log_path), "-s", fwd(script_path)]
     try:
-        # no console window flashing up when called from a windowed app (rtlq gui, packaged app)
+        # no console window flashing up when called from a windowed process
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
         proc = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, timeout=timeout, errors="replace",
                               stdin=subprocess.DEVNULL, creationflags=flags)

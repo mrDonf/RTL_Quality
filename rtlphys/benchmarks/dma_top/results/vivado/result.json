@@ -1,1 +1,0 @@
-{"period_ns": 5.0, "threads": 8, "slack": -12.333, "datapath_delay": 17.335, "logic_levels": 49, "startpoint": "g_ch[1].u_ch/free_a_reg[1]/C", "endpoint": "g_ch[1].u_ch/u_ragen/s_nxt_reg[addr][5]/D", "runtime_s": {"synth": 249.352, "opt": 16.71, "place": 189.009, "physopt": 42.018, "route": 103.211, "_": 0}}

@@ -7,7 +7,6 @@
   rtlq techgen   --liberty lib.lib -o mytech.yaml                  (per-gate delays from a .lib)
   rtlq calibrate --truth truth.csv --tech mytech -o calib.json     (fit model to your synthesis results)
   rtlq techs                                                       (list built-in technologies)
-  rtlq gui       [design.v ...] [-f list.f] [--web]                (desktop app; --web: in the browser)
 """
 
 from __future__ import annotations
@@ -255,7 +254,7 @@ def _expand_inputs(args):
             args.top = fl.top
         for w in fl.warnings:
             print(f"rtlq: {w}", file=sys.stderr)
-    if hasattr(args, "files") and not args.files and args.cmd not in ("batch", "techgen", "calibrate", "techs", "gui"):
+    if hasattr(args, "files") and not args.files and args.cmd not in ("batch", "techgen", "calibrate", "techs"):
         raise SystemExit("rtlq: no source files given (positional files or -f filelist)")
 
 
@@ -490,25 +489,6 @@ def cmd_calibrate(args):
     return 0
 
 
-def cmd_gui(args):
-    initial = {"files": list(args.files or []), "top": args.top or "", "tech": args.tech,
-               "clock": list(args.clock or []), "defines": list(args.define or []),
-               "includes": list(args.include or []), "libdirs": list(getattr(args, "libdir", None) or []),
-               "frontend": args.frontend, "ignore_unknown_modules": args.ignore_unknown_modules,
-               "ignore_io": args.ignore_io, "input_delay": args.input_delay, "output_delay": args.output_delay,
-               "exceptions": "\n".join([f"false_path {x}" for x in args.false_path or []] +
-                                       [f"multicycle {x}" for x in args.multicycle or []] +
-                                       [f"disable {x}" for x in args.disable or []]),
-               "autorun": bool(args.files) and not args.no_run}
-    if args.web:
-        from .gui.server import serve
-
-        return serve(args.host, args.port, open_browser=not args.no_browser, initial=initial)
-    from .gui.desktop import run
-
-    return run(initial, debug=args.debug_gui)
-
-
 def cmd_techs(args):
     from .tech import Tech, available_techs
 
@@ -613,20 +593,6 @@ def main(argv=None):
     p.add_argument("--reference", help="text describing the reference flow, stored with the calibration")
     p.add_argument("--cpus", type=int, default=None)
     p.set_defaults(fn=cmd_calibrate, clock=None, arch=None, gate=None)
-
-    p = sub.add_parser("gui", help="open the graphical interface (desktop window; --web: in the browser)")
-    _common(p)
-    p.add_argument("--false-path", action="append", help="FROM:TO signal patterns (glob)")
-    p.add_argument("--multicycle", action="append", help="FROM:TO:N")
-    p.add_argument("--disable", action="append")
-    p.add_argument("--web", action="store_true",
-                   help="serve the interface to your browser instead of opening the desktop window")
-    p.add_argument("--debug-gui", action="store_true", help=argparse.SUPPRESS)
-    p.add_argument("--port", type=int, default=8765, help="--web: port to listen on (default 8765; the next free one is used)")
-    p.add_argument("--host", default="127.0.0.1", help="--web: address to bind (default 127.0.0.1: this machine only)")
-    p.add_argument("--no-browser", action="store_true", help="--web: do not open the browser, only print the address")
-    p.add_argument("--no-run", action="store_true", help="fill the form from the given files but do not start the analysis")
-    p.set_defaults(fn=cmd_gui)
 
     p = sub.add_parser("techs", help="list built-in technologies")
     p.set_defaults(fn=cmd_techs)

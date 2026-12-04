@@ -30,3 +30,6 @@ clockInfo.txt
 dfx_runtime.txt
 *.jou
 vivado*.log
+
+# companion tool, kept on its own branch (not part of rtlq)
+/rtlphys/

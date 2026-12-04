@@ -1,1 +1,0 @@
-"""rtlphys desktop application (pywebview)."""
