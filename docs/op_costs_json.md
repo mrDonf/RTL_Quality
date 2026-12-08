@@ -1,9 +1,9 @@
 # `op_costs.json`: specification and guide for RTL-generation flows
 
-`op_costs.json` (schema `rtlq.op_costs/2`, in this repository at `rtlq/prompts/op_costs.json`) is a
-table of the delays of 37 RTL operators (adders, compares, multipliers, muxes, shifters, ...) for
-any operand width from 4 to 64 bits, with the conversion to picoseconds for three standard-cell
-libraries at 28 process / voltage / temperature corners. It is meant for any flow that generates
+`op_costs.json` (schema `rtlq.op_costs/2`) is a table of the delays of 37 RTL operators (adders,
+compares, multipliers, muxes, shifters, ...) for any operand width from 4 to 64 bits, with the
+conversion to picoseconds for three standard-cell libraries at 28 process / voltage / temperature
+corners. It is meant for any flow that generates
 RTL (an LLM agent, a script, a high-level synthesis tool) and wants every register-to-register stage
 to fit a target clock without one path much longer than the others.
 
@@ -20,8 +20,8 @@ stage budgets and check a pipeline plan, without the rtlq tool. It defines
 The JSON file is the source of truth. Numbers quoted on this page are examples taken from the file
 at the time of writing (`rtlq.op_costs/2`); an implementation must read them from the file.
 
-How the table was measured and how accurate it is: [op_costs.md](op_costs.md). All corners as
-tables in ps: [op_costs_corners.md](op_costs_corners.md).
+How the table was measured and how accurate it is: `op_costs.md`. All corners as
+tables in ps: `op_costs_corners.md`.
 
 ## 1. Quick start
 
@@ -319,11 +319,10 @@ A plan lists the stages of a design and the operators on the longest path of eac
 | `stages[].max_fanout` | no | largest fan-out on the path (section 6), default 0 |
 
 The check (section 7) returns per stage its cost in units and ps, utilisation and status, and for
-the plan the budget, whether it meets the clock and the estimated minimum period. In this repository
-the JSON schema of the plan is `rtlq/prompts/timing_plan_schema.json` and the check is
-`rtlq opcost --check plan.json`; the reference implementation below does the same (rtlq rounds the
-cost of each operator to 0.1 unit before adding, so its stage costs can differ from the reference by
-a few tenths of a unit).
+the plan the budget, whether it meets the clock and the estimated minimum period. In rtlq the JSON
+schema of the plan is `timing_plan_schema.json` and the check is `rtlq opcost --check plan.json`;
+the reference implementation below does the same (rtlq rounds the cost of each operator to 0.1 unit
+before adding, so its stage costs can differ from the reference by a few tenths of a unit).
 
 ## 10. Reference implementation
 
@@ -495,7 +494,7 @@ C: {"clock_ps": 1000, "stages": [{"name": "s1", "ops": [{"op": "mul", "width": 1
 
 ## 12. Accuracy and limits
 
-What the numbers are worth (details in [op_costs.md](op_costs.md); the figures are in `accuracy`):
+What the numbers are worth (details in `op_costs.md`; the figures are in `accuracy`):
 
 | Check | Result |
 |---|---|
