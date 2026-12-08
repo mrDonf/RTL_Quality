@@ -526,6 +526,50 @@ def cmd_calibrate(args):
     return 0
 
 
+def cmd_opcost(args):
+    import json as _json
+
+    from . import opcost as O
+
+    table = O.load(args.table)
+    try:
+        return _opcost(args, table, O, _json)
+    except (ValueError, KeyError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+
+
+def _opcost(args, table, O, _json):
+    if args.check:
+        plan = _json.loads(Path(args.check).read_text(encoding="utf-8"))
+        if args.clock:
+            plan["clock_ps"] = args.clock
+        res = O.check_plan(table, plan, tech=args.tech, fo4=args.fo4, corner=args.corner)
+        if args.json:
+            Path(args.json).write_text(_json.dumps(res, indent=1), encoding="utf-8")
+        print(O.format_check(res))
+        return 0 if res["meets"] else 1
+    ops = args.ops.split(",") if args.ops else None
+    if args.corner:
+        O.unit(table, args.tech, corner=args.corner)     # unknown technology / corner -> error
+    if args.format == "json":
+        print(_json.dumps(table, indent=1))
+    elif args.format == "card":
+        card = O.timing_card(table, args.clock, args.tech, args.fo4, args.corner, ops)
+        print(_json.dumps(card, separators=(",", ":")) if args.compact else _json.dumps(card, indent=1))
+    elif args.format == "table":
+        print(O.table_markdown(table, ops))
+    elif args.format in ("corners", "corners-json"):
+        cols = [(o, w) for o in ops for w in (8, 16, 32, 64)] if ops else None
+        if args.format == "corners":
+            print(O.corners_markdown(table, args.clock, args.tech, cols))
+        else:
+            print(_json.dumps(O.corner_params(table, args.clock, args.tech, cols), indent=1, ensure_ascii=False))
+    else:
+        print(O.render_prompt(table, args.clock, args.tech, args.fo4, ops, corner=args.corner))
+    return 0
+
+
 def cmd_techs(args):
     from .tech import Tech, available_techs
 
@@ -661,6 +705,28 @@ def main(argv=None):
     p.add_argument("--reference", help="text describing the reference flow, stored with the calibration")
     p.add_argument("--cpus", type=int, default=None)
     p.set_defaults(fn=cmd_calibrate, clock=None, arch=None, gate=None)
+
+    p = sub.add_parser("opcost", help="operator delay costs in FO4 for LLM RTL generation: prompt block, "
+                       "stage budget, check of a timing plan")
+    p.add_argument("--clock", type=float, help="target clock period (ps): adds the logic budget per stage")
+    p.add_argument("--tech", help="technology for the FO4 delay (nangate45, sky130hd, asap7 or a tech file)")
+    p.add_argument("--corner", help="PVT corner of the technology (e.g. ss_100C_1v60, rvt_tt, slow); "
+                   "default: the nominal one. --format card without --clock lists them")
+    p.add_argument("--fo4", type=float, help="FO4 delay in ps (instead of --tech)")
+    p.add_argument("--format", choices=["prompt", "card", "table", "corners", "corners-json", "json"],
+                   default="prompt",
+                   help="prompt: Markdown block for an RTL-generation prompt (default); card: compact JSON "
+                        "input for an RTL generation agent; table: Markdown table; corners / corners-json: "
+                        "the parameters of every corner (FO4, ps per unit, register overhead, operator "
+                        "delays in ps, Fmax; --tech for one technology, --clock adds the stage budget); "
+                        "json: the full data")
+    p.add_argument("--compact", action="store_true", help="--format card on one line (fewest tokens)")
+    p.add_argument("--ops", help="comma-separated operators to list (default: all)")
+    p.add_argument("--check", metavar="PLAN.json", help="check a timing plan (prompts/timing_plan_schema.json); "
+                   "exit code 1 when a stage is over budget")
+    p.add_argument("--json", help="write the check result as JSON")
+    p.add_argument("--table", help="another cost table (default: the built-in op_costs.json)")
+    p.set_defaults(fn=cmd_opcost)
 
     p = sub.add_parser("techs", help="list built-in technologies")
     p.set_defaults(fn=cmd_techs)

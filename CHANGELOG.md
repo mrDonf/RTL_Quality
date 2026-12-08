@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+**Operator costs for RTL generation: `rtlq opcost`.** The delay of 37 RTL operators (logic,
+compares, adders, multi-operand sums, multipliers, divider, muxes, shifters, encoders) in FO4,
+measured register to register by timing-driven synthesis and STA on NanGate45, Sky130 HD and ASAP7
+(`rtlq/prompts/op_costs.json`, schema `rtlq.op_costs/2`):
+
+* any width from 4 to 64 bits: 9 measured widths and a four-term formula
+  `a + b log2W + c W + d W log2W` chosen by cross-validation, tested on 9 other widths (4.1 % mean
+  error);
+* 28 corners (NanGate45 fast / typical / slow, the 16 Sky130 HD corners, ASAP7 RVT / LVT / SLVT at
+  FF / TT / SS), each with its FO4, scale and register overhead (`--corner`);
+* every sample simulated against a model of the operator (2,701 samples, 0 failures) and measured
+  in three contexts (register to register, ports to ports, inside a datapath); the timing engine
+  (rise and fall propagated separately) agrees with OpenSTA within 1 %, and the buffering model is
+  5-10 % pessimistic against OpenROAD timing repair;
+* timing plans of 12 benchmark designs predict the reference minimum period within 8.6 % on the
+  nominal corners and 10.2 % on six extreme corners;
+* rules for chained operators, data inputs of muxes and shifters, and fan-out.
+
+`rtlq opcost --format card` writes the *timing card*, the compact JSON an RTL-generation agent reads
+(budget per stage in units, one row per operator, path rules, plan format); `--format prompt` the
+same as a Markdown block; `--check plan.json` costs the agent's timing plan
+(`rtlq/prompts/timing_plan_schema.json`) against the budget; `--format corners` (or `corners-json`)
+lists the parameters of every corner: FO4, ps per unit, register overhead, operator delays in ps and
+the highest clock of one-operator stages. See `docs/op_costs.md` and `docs/op_costs_corners.md`.
+
 **Evaluation documented.** `docs/benchmarks/README.md` describes how rtlq was compared with full
 implementation flows (reference minimum period, endpoint name matching, every metric, how to repeat
 the comparison with your own flow); `asap7.md` now explains the OpenROAD reference, the stages

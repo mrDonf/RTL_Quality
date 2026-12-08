@@ -1,0 +1,11 @@
+{
+  "clock_ps": 600,
+  "technology": "asap7",
+  "stages": [
+    {"name": "prod_q", "from": "a_q, b_q", "to": "prod_q",
+     "ops": [{"op": "mul", "width": 32, "rtl": "prod_q <= a_q * b_q"}]},
+    {"name": "acc", "from": "prod_q, acc", "to": "acc",
+     "ops": [{"op": "add", "width": 64, "rtl": "acc + prod_q"},
+             {"op": "mux2", "width": 64, "via": "data", "rtl": "en ? acc + prod_q : acc"}]}
+  ]
+}

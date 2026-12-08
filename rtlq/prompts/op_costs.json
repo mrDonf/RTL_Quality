@@ -1,0 +1,3240 @@
+{
+ "schema": "rtlq.op_costs/2",
+ "description": "Delay of RTL operators in FO4 units for any operand width from 4 to 64 bits, for planning balanced pipeline stages when generating RTL. Measured register to register with timing-driven synthesis (Yosys + delay-oriented ABC mapping, buffering and sizing) and a Liberty NLDM STA on three standard-cell libraries at 18 widths; every synthesized sample was simulated against the operator. The shared value is the geometric mean of the three libraries; the formula gives it at any width.",
+ "formula": {
+  "expression": "units = 1*a + L*b + W*c + WL*d, L = log2(W), WL = W*log2(W)",
+  "terms": {
+   "1": "1",
+   "L": "log2(W)",
+   "W": "W",
+   "WL": "W*log2(W)"
+  },
+  "width_range": [
+   4,
+   64
+  ],
+  "note": "W = operand width in bits (the widest operand). A missing term is 0. Measured values at 4, 6, 8, 12, 16, 24, 32, 48, 64 bits are in fo4; tools interpolate them in log2(W), the formula is the compact form."
+ },
+ "unit": {
+  "name": "FO4",
+  "definition": "delay of the smallest inverter of the library driving four copies of itself (mean of rise and fall, converged slew)",
+  "ps": {
+   "nangate45": 21.98,
+   "sky130hd": 80.29,
+   "asap7": 14.37
+  },
+  "cells": {
+   "nangate45": "INV_X1",
+   "sky130hd": "sky130_fd_sc_hd__inv_1",
+   "asap7": "INVx1_ASAP7_75t_R"
+  },
+  "technology_scale": {
+   "nangate45": 1.048,
+   "sky130hd": 1.182,
+   "asap7": 0.803
+  },
+  "from_rtlq_inv": 1.47,
+  "nominal_corner": {
+   "nangate45": "typical",
+   "sky130hd": "tt_025C_1v80",
+   "asap7": "rvt_ff"
+  },
+  "corners": {
+   "nangate45": {
+    "fast": {
+     "fo4_ps": 13.49,
+     "scale": 1.021,
+     "ps_per_unit": 13.77,
+     "overhead_units": 5.42,
+     "residual_mape_pct": 6.1
+    },
+    "typical": {
+     "fo4_ps": 21.98,
+     "scale": 1.048,
+     "ps_per_unit": 23.03,
+     "overhead_units": 5.23,
+     "residual_mape_pct": 7.5
+    },
+    "slow": {
+     "fo4_ps": 68.35,
+     "scale": 1.169,
+     "ps_per_unit": 79.89,
+     "overhead_units": 4.94,
+     "residual_mape_pct": 10.1
+    }
+   },
+   "sky130hd": {
+    "ff_100C_1v65": {
+     "fo4_ps": 67.47,
+     "scale": 1.164,
+     "ps_per_unit": 78.52,
+     "overhead_units": 4.02,
+     "residual_mape_pct": 4.7
+    },
+    "ff_100C_1v95": {
+     "fo4_ps": 56.29,
+     "scale": 1.075,
+     "ps_per_unit": 60.5,
+     "overhead_units": 4.11,
+     "residual_mape_pct": 4.9
+    },
+    "ff_n40C_1v56": {
+     "fo4_ps": 77.25,
+     "scale": 1.215,
+     "ps_per_unit": 93.89,
+     "overhead_units": 4.16,
+     "residual_mape_pct": 5.2
+    },
+    "ff_n40C_1v65": {
+     "fo4_ps": 69.65,
+     "scale": 1.195,
+     "ps_per_unit": 83.21,
+     "overhead_units": 4.1,
+     "residual_mape_pct": 7.1
+    },
+    "ff_n40C_1v76": {
+     "fo4_ps": 62.55,
+     "scale": 1.175,
+     "ps_per_unit": 73.49,
+     "overhead_units": 4.06,
+     "residual_mape_pct": 6.5
+    },
+    "ff_n40C_1v95": {
+     "fo4_ps": 54.35,
+     "scale": 1.124,
+     "ps_per_unit": 61.08,
+     "overhead_units": 4.09,
+     "residual_mape_pct": 5.5
+    },
+    "ss_100C_1v40": {
+     "fo4_ps": 187.71,
+     "scale": 1.487,
+     "ps_per_unit": 279.14,
+     "overhead_units": 4.45,
+     "residual_mape_pct": 9.2
+    },
+    "ss_100C_1v60": {
+     "fo4_ps": 137.51,
+     "scale": 1.455,
+     "ps_per_unit": 200.09,
+     "overhead_units": 4.1,
+     "residual_mape_pct": 9.2
+    },
+    "ss_n40C_1v28": {
+     "fo4_ps": 355.9,
+     "scale": 1.787,
+     "ps_per_unit": 635.84,
+     "overhead_units": 4.84,
+     "residual_mape_pct": 14.7
+    },
+    "ss_n40C_1v35": {
+     "fo4_ps": 262.64,
+     "scale": 1.732,
+     "ps_per_unit": 454.78,
+     "overhead_units": 4.71,
+     "residual_mape_pct": 11.1
+    },
+    "ss_n40C_1v40": {
+     "fo4_ps": 225.7,
+     "scale": 1.674,
+     "ps_per_unit": 377.85,
+     "overhead_units": 4.58,
+     "residual_mape_pct": 10.2
+    },
+    "ss_n40C_1v44": {
+     "fo4_ps": 213.58,
+     "scale": 1.536,
+     "ps_per_unit": 328.0,
+     "overhead_units": 4.5,
+     "residual_mape_pct": 12.1
+    },
+    "ss_n40C_1v60": {
+     "fo4_ps": 142.66,
+     "scale": 1.552,
+     "ps_per_unit": 221.42,
+     "overhead_units": 4.15,
+     "residual_mape_pct": 8.3
+    },
+    "ss_n40C_1v76": {
+     "fo4_ps": 111.01,
+     "scale": 1.473,
+     "ps_per_unit": 163.57,
+     "overhead_units": 3.94,
+     "residual_mape_pct": 8.7
+    },
+    "tt_025C_1v80": {
+     "fo4_ps": 80.29,
+     "scale": 1.182,
+     "ps_per_unit": 94.93,
+     "overhead_units": 4.08,
+     "residual_mape_pct": 6.7
+    },
+    "tt_100C_1v80": {
+     "fo4_ps": 81.7,
+     "scale": 1.181,
+     "ps_per_unit": 96.52,
+     "overhead_units": 3.96,
+     "residual_mape_pct": 8.9
+    }
+   },
+   "asap7": {
+    "rvt_ff": {
+     "fo4_ps": 14.37,
+     "scale": 0.803,
+     "ps_per_unit": 11.54,
+     "overhead_units": 4.82,
+     "residual_mape_pct": 7.2
+    },
+    "rvt_tt": {
+     "fo4_ps": 19.55,
+     "scale": 0.767,
+     "ps_per_unit": 14.99,
+     "overhead_units": 5.36,
+     "residual_mape_pct": 8.0
+    },
+    "rvt_ss": {
+     "fo4_ps": 29.31,
+     "scale": 0.782,
+     "ps_per_unit": 22.91,
+     "overhead_units": 5.26,
+     "residual_mape_pct": 8.3
+    },
+    "lvt_ff": {
+     "fo4_ps": 12.08,
+     "scale": 0.767,
+     "ps_per_unit": 9.26,
+     "overhead_units": 4.76,
+     "residual_mape_pct": 6.7
+    },
+    "lvt_tt": {
+     "fo4_ps": 15.72,
+     "scale": 0.754,
+     "ps_per_unit": 11.86,
+     "overhead_units": 5.08,
+     "residual_mape_pct": 7.4
+    },
+    "lvt_ss": {
+     "fo4_ps": 22.26,
+     "scale": 0.768,
+     "ps_per_unit": 17.09,
+     "overhead_units": 5.17,
+     "residual_mape_pct": 8.0
+    },
+    "slvt_ff": {
+     "fo4_ps": 10.63,
+     "scale": 0.768,
+     "ps_per_unit": 8.17,
+     "overhead_units": 4.82,
+     "residual_mape_pct": 7.5
+    },
+    "slvt_tt": {
+     "fo4_ps": 13.42,
+     "scale": 0.774,
+     "ps_per_unit": 10.39,
+     "overhead_units": 4.83,
+     "residual_mape_pct": 7.2
+    },
+    "slvt_ss": {
+     "fo4_ps": 18.23,
+     "scale": 0.782,
+     "ps_per_unit": 14.26,
+     "overhead_units": 4.74,
+     "residual_mape_pct": 7.1
+    }
+   }
+  },
+  "corner_note": "ps_per_unit = FO4 of the corner x its scale (the median ratio of its operator costs to the shared values; the nominal corner: technology_scale); overhead_units = clock-to-Q + setup in those units."
+ },
+ "register_overhead_fo4": 4.7,
+ "register_overhead_by_technology": {
+  "nangate45": 5.48,
+  "sky130hd": 4.82,
+  "asap7": 3.87
+ },
+ "widths": [
+  4,
+  64
+ ],
+ "operators": {
+  "not": {
+   "category": "logic",
+   "description": "bitwise NOT",
+   "rtl": [
+    "~a"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": 0.006
+   },
+   "fo4": {
+    "4": 0.0,
+    "6": 0.01,
+    "8": 0.01,
+    "12": 0.01,
+    "16": 0.01,
+    "24": 0.01,
+    "32": 0.01,
+    "48": 0.01,
+    "64": 0.01
+   },
+   "fo4_range": {
+    "8": [
+     0.0,
+     0.6
+    ],
+    "16": [
+     0.0,
+     0.6
+    ],
+    "32": [
+     0.0,
+     0.6
+    ],
+    "64": [
+     0.0,
+     0.6
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 0.0,
+     "sky130hd": 0.59,
+     "asap7": 0.4
+    },
+    "16": {
+     "nangate45": 0.0,
+     "sky130hd": 0.59,
+     "asap7": 0.4
+    },
+    "32": {
+     "nangate45": 0.0,
+     "sky130hd": 0.59,
+     "asap7": 0.4
+    },
+    "64": {
+     "nangate45": 0.0,
+     "sky130hd": 0.59,
+     "asap7": 0.4
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 0.1,
+    "formula_mape_pct_at_test_widths": 0.0,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   },
+   "note": "Usually free: synthesis absorbs the inverter into the next gate or the flip-flop."
+  },
+  "and": {
+   "category": "logic",
+   "description": "bitwise AND / OR",
+   "rtl": [
+    "a & b",
+    "a | b"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": 1.2738
+   },
+   "fo4": {
+    "4": 1.27,
+    "6": 1.27,
+    "8": 1.27,
+    "12": 1.27,
+    "16": 1.27,
+    "24": 1.27,
+    "32": 1.27,
+    "48": 1.27,
+    "64": 1.27
+   },
+   "fo4_range": {
+    "8": [
+     0.9,
+     1.6
+    ],
+    "16": [
+     0.9,
+     1.6
+    ],
+    "32": [
+     0.9,
+     1.6
+    ],
+    "64": [
+     0.9,
+     1.6
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 1.39,
+     "sky130hd": 1.65,
+     "asap7": 0.9
+    },
+    "16": {
+     "nangate45": 1.39,
+     "sky130hd": 1.65,
+     "asap7": 0.9
+    },
+    "32": {
+     "nangate45": 1.39,
+     "sky130hd": 1.65,
+     "asap7": 0.9
+    },
+    "64": {
+     "nangate45": 1.39,
+     "sky130hd": 1.65,
+     "asap7": 0.9
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 0.0,
+    "formula_mape_pct_at_test_widths": 0.0,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   },
+   "note": "One gate level."
+  },
+  "xor": {
+   "category": "logic",
+   "description": "bitwise XOR",
+   "rtl": [
+    "a ^ b",
+    "a ~^ b"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": 1.6419
+   },
+   "fo4": {
+    "4": 1.64,
+    "6": 1.64,
+    "8": 1.64,
+    "12": 1.64,
+    "16": 1.64,
+    "24": 1.64,
+    "32": 1.64,
+    "48": 1.64,
+    "64": 1.64
+   },
+   "fo4_range": {
+    "8": [
+     1.1,
+     2.1
+    ],
+    "16": [
+     1.1,
+     2.1
+    ],
+    "32": [
+     1.1,
+     2.1
+    ],
+    "64": [
+     1.1,
+     2.1
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 2.15,
+     "sky130hd": 1.91,
+     "asap7": 1.08
+    },
+    "16": {
+     "nangate45": 2.15,
+     "sky130hd": 1.91,
+     "asap7": 1.08
+    },
+    "32": {
+     "nangate45": 2.15,
+     "sky130hd": 1.91,
+     "asap7": 1.08
+    },
+    "64": {
+     "nangate45": 2.15,
+     "sky130hd": 1.91,
+     "asap7": 1.08
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 0.0,
+    "formula_mape_pct_at_test_widths": 0.0,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   }
+  },
+  "red_and": {
+   "category": "reduction",
+   "description": "reduction AND / OR (all-ones / any-set test)",
+   "rtl": [
+    "&a",
+    "|a",
+    "a == '1",
+    "a != 0"
+   ],
+   "result_width": "1",
+   "formula": {
+    "1": -0.2135,
+    "L": 0.9032
+   },
+   "fo4": {
+    "4": 1.83,
+    "6": 1.72,
+    "8": 2.61,
+    "12": 3.33,
+    "16": 4.0,
+    "24": 3.84,
+    "32": 4.42,
+    "48": 4.72,
+    "64": 4.96
+   },
+   "fo4_range": {
+    "8": [
+     2.4,
+     3.0
+    ],
+    "16": [
+     3.0,
+     4.6
+    ],
+    "32": [
+     4.0,
+     5.3
+    ],
+    "64": [
+     4.5,
+     5.7
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 3.0,
+     "sky130hd": 2.39,
+     "asap7": 2.47
+    },
+    "16": {
+     "nangate45": 4.65,
+     "sky130hd": 4.56,
+     "asap7": 3.02
+    },
+    "32": {
+     "nangate45": 5.28,
+     "sky130hd": 4.11,
+     "asap7": 3.99
+    },
+    "64": {
+     "nangate45": 5.69,
+     "sky130hd": 4.72,
+     "asap7": 4.54
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 23.5,
+    "formula_mape_pct_at_test_widths": 9.9,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   }
+  },
+  "red_xor": {
+   "category": "reduction",
+   "description": "reduction XOR (parity)",
+   "rtl": [
+    "^a"
+   ],
+   "result_width": "1",
+   "formula": {
+    "1": 0.0022,
+    "L": 1.8034
+   },
+   "fo4": {
+    "4": 3.82,
+    "6": 4.39,
+    "8": 5.29,
+    "12": 6.85,
+    "16": 6.82,
+    "24": 8.34,
+    "32": 9.04,
+    "48": 10.3,
+    "64": 11.01
+   },
+   "fo4_range": {
+    "8": [
+     4.3,
+     6.1
+    ],
+    "16": [
+     5.5,
+     8.1
+    ],
+    "32": [
+     7.9,
+     10.4
+    ],
+    "64": [
+     9.5,
+     12.5
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 5.64,
+     "sky130hd": 6.11,
+     "asap7": 4.29
+    },
+    "16": {
+     "nangate45": 8.09,
+     "sky130hd": 7.12,
+     "asap7": 5.5
+    },
+    "32": {
+     "nangate45": 10.42,
+     "sky130hd": 8.95,
+     "asap7": 7.91
+    },
+    "64": {
+     "nangate45": 12.5,
+     "sky130hd": 11.22,
+     "asap7": 9.51
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 6.3,
+    "formula_mape_pct_at_test_widths": 6.8,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   }
+  },
+  "eq": {
+   "category": "compare",
+   "description": "equality of two variables",
+   "rtl": [
+    "a == b",
+    "a != b"
+   ],
+   "result_width": "1",
+   "formula": {
+    "1": 1.575,
+    "L": 0.9094
+   },
+   "fo4": {
+    "4": 3.32,
+    "6": 3.87,
+    "8": 4.12,
+    "12": 5.63,
+    "16": 5.67,
+    "24": 5.4,
+    "32": 6.01,
+    "48": 6.93,
+    "64": 6.63
+   },
+   "fo4_range": {
+    "8": [
+     3.3,
+     4.8
+    ],
+    "16": [
+     4.2,
+     7.6
+    ],
+    "32": [
+     5.1,
+     8.0
+    ],
+    "64": [
+     5.7,
+     7.6
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 4.75,
+     "sky130hd": 4.42,
+     "asap7": 3.32
+    },
+    "16": {
+     "nangate45": 7.59,
+     "sky130hd": 5.77,
+     "asap7": 4.16
+    },
+    "32": {
+     "nangate45": 7.97,
+     "sky130hd": 5.33,
+     "asap7": 5.11
+    },
+    "64": {
+     "nangate45": 7.61,
+     "sky130hd": 6.75,
+     "asap7": 5.68
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 14.1,
+    "formula_mape_pct_at_test_widths": 7.2,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   }
+  },
+  "eq_const": {
+   "category": "compare",
+   "description": "equality with a constant",
+   "rtl": [
+    "a == K",
+    "case (a) K:"
+   ],
+   "result_width": "1",
+   "formula": {
+    "1": -0.3924,
+    "L": 0.9934
+   },
+   "fo4": {
+    "4": 1.58,
+    "6": 2.26,
+    "8": 2.57,
+    "12": 3.42,
+    "16": 3.22,
+    "24": 4.05,
+    "32": 4.66,
+    "48": 5.43,
+    "64": 5.58
+   },
+   "fo4_range": {
+    "8": [
+     2.3,
+     3.2
+    ],
+    "16": [
+     2.8,
+     3.7
+    ],
+    "32": [
+     3.9,
+     5.7
+    ],
+    "64": [
+     4.4,
+     6.5
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 3.22,
+     "sky130hd": 2.25,
+     "asap7": 2.33
+    },
+    "16": {
+     "nangate45": 3.73,
+     "sky130hd": 3.23,
+     "asap7": 2.78
+    },
+    "32": {
+     "nangate45": 5.71,
+     "sky130hd": 4.55,
+     "asap7": 3.9
+    },
+    "64": {
+     "nangate45": 6.14,
+     "sky130hd": 6.47,
+     "asap7": 4.37
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 11.1,
+    "formula_mape_pct_at_test_widths": 6.4,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   },
+   "note": "Compare with a constant: AND tree."
+  },
+  "lt": {
+   "category": "compare",
+   "description": "unsigned magnitude compare (<, >, <=, >=)",
+   "rtl": [
+    "a < b",
+    "a >= b"
+   ],
+   "result_width": "1",
+   "formula": {
+    "1": 0.9028,
+    "L": 1.4493
+   },
+   "fo4": {
+    "4": 3.84,
+    "6": 4.69,
+    "8": 4.9,
+    "12": 6.68,
+    "16": 6.46,
+    "24": 8.03,
+    "32": 8.18,
+    "48": 8.58,
+    "64": 9.7
+   },
+   "fo4_range": {
+    "8": [
+     3.6,
+     5.9
+    ],
+    "16": [
+     4.5,
+     7.7
+    ],
+    "32": [
+     5.8,
+     9.8
+    ],
+    "64": [
+     6.8,
+     11.8
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 5.89,
+     "sky130hd": 5.52,
+     "asap7": 3.62
+    },
+    "16": {
+     "nangate45": 7.67,
+     "sky130hd": 7.74,
+     "asap7": 4.54
+    },
+    "32": {
+     "nangate45": 9.64,
+     "sky130hd": 9.81,
+     "asap7": 5.78
+    },
+    "64": {
+     "nangate45": 11.34,
+     "sky130hd": 11.76,
+     "asap7": 6.84
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 8.7,
+    "formula_mape_pct_at_test_widths": 3.9,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   }
+  },
+  "lt_signed": {
+   "category": "compare",
+   "description": "signed compare",
+   "rtl": [
+    "$signed(a) < $signed(b)"
+   ],
+   "result_width": "1",
+   "formula": {
+    "1": 0.1521,
+    "L": 1.8127
+   },
+   "fo4": {
+    "4": 3.59,
+    "6": 4.91,
+    "8": 6.09,
+    "12": 6.44,
+    "16": 8.1,
+    "24": 8.84,
+    "32": 8.68,
+    "48": 9.93,
+    "64": 10.82
+   },
+   "fo4_range": {
+    "8": [
+     4.2,
+     7.4
+    ],
+    "16": [
+     5.2,
+     11.1
+    ],
+    "32": [
+     6.5,
+     10.3
+    ],
+    "64": [
+     7.5,
+     14.3
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 7.25,
+     "sky130hd": 7.38,
+     "asap7": 4.22
+    },
+    "16": {
+     "nangate45": 9.28,
+     "sky130hd": 11.06,
+     "asap7": 5.19
+    },
+    "32": {
+     "nangate45": 10.32,
+     "sky130hd": 9.72,
+     "asap7": 6.52
+    },
+    "64": {
+     "nangate45": 11.76,
+     "sky130hd": 14.34,
+     "asap7": 7.52
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 8.7,
+    "formula_mape_pct_at_test_widths": 6.4,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   }
+  },
+  "lt_const": {
+   "category": "compare",
+   "description": "compare with a constant (range / overflow check)",
+   "rtl": [
+    "a < K",
+    "a > K"
+   ],
+   "result_width": "1",
+   "formula": {
+    "1": -2.6115,
+    "L": 1.9026,
+    "W": -0.0265
+   },
+   "fo4": {
+    "4": 1.08,
+    "6": 2.14,
+    "8": 2.9,
+    "12": 4.0,
+    "16": 4.5,
+    "24": 5.81,
+    "32": 5.68,
+    "48": 6.56,
+    "64": 7.38
+   },
+   "fo4_range": {
+    "8": [
+     2.0,
+     3.6
+    ],
+    "16": [
+     3.3,
+     5.6
+    ],
+    "32": [
+     4.1,
+     6.9
+    ],
+    "64": [
+     5.0,
+     9.7
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 3.61,
+     "sky130hd": 3.41,
+     "asap7": 1.98
+    },
+    "16": {
+     "nangate45": 5.65,
+     "sky130hd": 4.83,
+     "asap7": 3.33
+    },
+    "32": {
+     "nangate45": 6.9,
+     "sky130hd": 6.39,
+     "asap7": 4.15
+    },
+    "64": {
+     "nangate45": 8.22,
+     "sky130hd": 9.68,
+     "asap7": 5.05
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 6.6,
+    "formula_mape_pct_at_test_widths": 9.5,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   },
+   "note": "Compare with a constant: much cheaper than comparing two variables."
+  },
+  "inc": {
+   "category": "arith",
+   "description": "increment / decrement (counter)",
+   "rtl": [
+    "a + 1",
+    "a - 1"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": -0.8278,
+    "L": 1.9291
+   },
+   "fo4": {
+    "4": 2.93,
+    "6": 4.27,
+    "8": 5.13,
+    "12": 6.5,
+    "16": 6.59,
+    "24": 7.93,
+    "32": 8.59,
+    "48": 10.21,
+    "64": 10.52
+   },
+   "fo4_range": {
+    "8": [
+     4.0,
+     6.3
+    ],
+    "16": [
+     5.1,
+     8.0
+    ],
+    "32": [
+     7.1,
+     10.3
+    ],
+    "64": [
+     8.9,
+     12.2
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 5.38,
+     "sky130hd": 6.29,
+     "asap7": 4.0
+    },
+    "16": {
+     "nangate45": 7.04,
+     "sky130hd": 8.02,
+     "asap7": 5.07
+    },
+    "32": {
+     "nangate45": 8.75,
+     "sky130hd": 10.26,
+     "asap7": 7.06
+    },
+    "64": {
+     "nangate45": 10.73,
+     "sky130hd": 12.25,
+     "asap7": 8.86
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 6.4,
+    "formula_mape_pct_at_test_widths": 3.3,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   }
+  },
+  "add": {
+   "category": "arith",
+   "description": "adder (W-bit result)",
+   "rtl": [
+    "a + b"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": 1.4192,
+    "L": 2.0285
+   },
+   "fo4": {
+    "4": 5.24,
+    "6": 7.06,
+    "8": 7.55,
+    "12": 9.07,
+    "16": 9.37,
+    "24": 10.73,
+    "32": 11.26,
+    "48": 12.8,
+    "64": 13.44
+   },
+   "fo4_range": {
+    "8": [
+     6.1,
+     9.2
+    ],
+    "16": [
+     7.3,
+     11.2
+    ],
+    "32": [
+     9.3,
+     13.0
+    ],
+    "64": [
+     11.0,
+     15.9
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 7.76,
+     "sky130hd": 9.16,
+     "asap7": 6.07
+    },
+    "16": {
+     "nangate45": 10.0,
+     "sky130hd": 11.2,
+     "asap7": 7.35
+    },
+    "32": {
+     "nangate45": 11.86,
+     "sky130hd": 12.96,
+     "asap7": 9.29
+    },
+    "64": {
+     "nangate45": 13.81,
+     "sky130hd": 15.92,
+     "asap7": 11.05
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 5.6,
+    "formula_mape_pct_at_test_widths": 2.4,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   }
+  },
+  "sub": {
+   "category": "arith",
+   "description": "subtractor",
+   "rtl": [
+    "a - b"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": 1.9459,
+    "L": 1.917
+   },
+   "fo4": {
+    "4": 5.63,
+    "6": 7.18,
+    "8": 7.74,
+    "12": 8.71,
+    "16": 9.71,
+    "24": 10.79,
+    "32": 11.37,
+    "48": 12.95,
+    "64": 13.13
+   },
+   "fo4_range": {
+    "8": [
+     6.2,
+     9.6
+    ],
+    "16": [
+     7.4,
+     12.2
+    ],
+    "32": [
+     9.0,
+     14.0
+    ],
+    "64": [
+     11.3,
+     15.1
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 7.81,
+     "sky130hd": 9.63,
+     "asap7": 6.16
+    },
+    "16": {
+     "nangate45": 10.2,
+     "sky130hd": 12.17,
+     "asap7": 7.37
+    },
+    "32": {
+     "nangate45": 11.77,
+     "sky130hd": 13.96,
+     "asap7": 8.95
+    },
+    "64": {
+     "nangate45": 13.29,
+     "sky130hd": 15.08,
+     "asap7": 11.29
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 3.9,
+    "formula_mape_pct_at_test_widths": 3.5,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   }
+  },
+  "add_cout": {
+   "category": "arith",
+   "description": "adder with carry out",
+   "rtl": [
+    "{c, s} = a + b"
+   ],
+   "result_width": "W+1",
+   "formula": {
+    "1": 2.0156,
+    "L": 1.8824
+   },
+   "fo4": {
+    "4": 5.79,
+    "6": 6.88,
+    "8": 7.68,
+    "12": 8.68,
+    "16": 9.57,
+    "24": 10.71,
+    "32": 11.26,
+    "48": 12.74,
+    "64": 13.27
+   },
+   "fo4_range": {
+    "8": [
+     6.1,
+     8.8
+    ],
+    "16": [
+     7.5,
+     11.7
+    ],
+    "32": [
+     9.3,
+     13.1
+    ],
+    "64": [
+     11.0,
+     15.5
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 8.34,
+     "sky130hd": 8.83,
+     "asap7": 6.14
+    },
+    "16": {
+     "nangate45": 10.0,
+     "sky130hd": 11.69,
+     "asap7": 7.49
+    },
+    "32": {
+     "nangate45": 11.76,
+     "sky130hd": 13.07,
+     "asap7": 9.29
+    },
+    "64": {
+     "nangate45": 13.66,
+     "sky130hd": 15.47,
+     "asap7": 11.05
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 1.6,
+    "formula_mape_pct_at_test_widths": 2.9,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   }
+  },
+  "add3": {
+   "category": "arith",
+   "description": "three-operand add (carry-save + one adder)",
+   "rtl": [
+    "a + b + c"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": 3.854,
+    "L": 2.1688
+   },
+   "fo4": {
+    "4": 8.13,
+    "6": 9.43,
+    "8": 10.51,
+    "12": 11.55,
+    "16": 12.69,
+    "24": 13.47,
+    "32": 15.39,
+    "48": 15.84,
+    "64": 16.56
+   },
+   "fo4_range": {
+    "8": [
+     8.2,
+     12.4
+    ],
+    "16": [
+     10.3,
+     14.5
+    ],
+    "32": [
+     12.2,
+     19.5
+    ],
+    "64": [
+     13.6,
+     19.3
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 11.38,
+     "sky130hd": 12.41,
+     "asap7": 8.22
+    },
+    "16": {
+     "nangate45": 13.72,
+     "sky130hd": 14.47,
+     "asap7": 10.3
+    },
+    "32": {
+     "nangate45": 15.4,
+     "sky130hd": 19.45,
+     "asap7": 12.18
+    },
+    "64": {
+     "nangate45": 17.36,
+     "sky130hd": 19.25,
+     "asap7": 13.57
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 4.5,
+    "formula_mape_pct_at_test_widths": 1.7,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   },
+   "note": "Three operands: one carry-save level + one adder, much cheaper than two adders in series."
+  },
+  "add4": {
+   "category": "arith",
+   "description": "four-operand add (carry-save tree + one adder)",
+   "rtl": [
+    "a + b + c + d"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": 6.8948,
+    "L": 2.2196
+   },
+   "fo4": {
+    "4": 11.02,
+    "6": 12.49,
+    "8": 14.04,
+    "12": 15.09,
+    "16": 16.3,
+    "24": 17.05,
+    "32": 17.87,
+    "48": 19.25,
+    "64": 19.64
+   },
+   "fo4_range": {
+    "8": [
+     11.4,
+     16.0
+    ],
+    "16": [
+     13.5,
+     19.2
+    ],
+    "32": [
+     14.7,
+     20.5
+    ],
+    "64": [
+     16.7,
+     22.2
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 15.24,
+     "sky130hd": 16.0,
+     "asap7": 11.35
+    },
+    "16": {
+     "nangate45": 16.69,
+     "sky130hd": 19.18,
+     "asap7": 13.53
+    },
+    "32": {
+     "nangate45": 18.92,
+     "sky130hd": 20.46,
+     "asap7": 14.74
+    },
+    "64": {
+     "nangate45": 20.42,
+     "sky130hd": 22.23,
+     "asap7": 16.69
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 3.5,
+    "formula_mape_pct_at_test_widths": 0.9,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   },
+   "note": "Write multi-operand sums as one expression: synthesis builds one carry-save tree."
+  },
+  "dot2": {
+   "category": "mult",
+   "description": "sum of two products (one carry-save tree)",
+   "rtl": [
+    "a * b + c * d"
+   ],
+   "result_width": "2*W+1",
+   "formula": {
+    "1": -0.3017,
+    "L": 11.8266
+   },
+   "fo4": {
+    "4": 23.21,
+    "6": 30.95,
+    "8": 34.84,
+    "12": 41.67,
+    "16": 46.99,
+    "24": 54.48,
+    "32": 58.09,
+    "64": 71.21
+   },
+   "fo4_range": {
+    "8": [
+     30.4,
+     39.2
+    ],
+    "16": [
+     42.5,
+     51.7
+    ],
+    "32": [
+     51.1,
+     64.3
+    ],
+    "64": [
+     61.6,
+     79.7
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 35.49,
+     "sky130hd": 39.22,
+     "asap7": 30.38
+    },
+    "16": {
+     "nangate45": 47.21,
+     "sky130hd": 51.67,
+     "asap7": 42.54
+    },
+    "32": {
+     "nangate45": 59.61,
+     "sky130hd": 64.34,
+     "asap7": 51.13
+    },
+    "64": {
+     "nangate45": 73.59,
+     "sky130hd": 79.65,
+     "asap7": 61.6
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 2.2,
+    "formula_mape_pct_at_test_widths": 0.8,
+    "test_widths": [
+     10,
+     20
+    ]
+   },
+   "note": "Sum of products in one expression: one shared carry-save tree, far less than mul + add."
+  },
+  "dot4": {
+   "category": "mult",
+   "description": "sum of four products (one carry-save tree)",
+   "rtl": [
+    "a*b + c*d + e*f + g*h"
+   ],
+   "result_width": "2*W+2",
+   "formula": {
+    "1": 5.7936,
+    "L": 12.1776
+   },
+   "fo4": {
+    "4": 30.19,
+    "6": 37.58,
+    "8": 41.67,
+    "12": 49.78,
+    "16": 54.29,
+    "24": 61.86,
+    "32": 66.35,
+    "64": 79.25
+   },
+   "fo4_range": {
+    "8": [
+     36.7,
+     46.8
+    ],
+    "16": [
+     49.1,
+     59.2
+    ],
+    "32": [
+     58.5,
+     74.8
+    ],
+    "64": [
+     70.1,
+     88.3
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 42.09,
+     "sky130hd": 46.81,
+     "asap7": 36.73
+    },
+    "16": {
+     "nangate45": 55.03,
+     "sky130hd": 59.22,
+     "asap7": 49.1
+    },
+    "32": {
+     "nangate45": 66.72,
+     "sky130hd": 74.83,
+     "asap7": 58.52
+    },
+    "64": {
+     "nangate45": 80.47,
+     "sky130hd": 88.3,
+     "asap7": 70.05
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 1.6,
+    "formula_mape_pct_at_test_widths": 1.7,
+    "test_widths": [
+     10,
+     20
+    ]
+   },
+   "note": "Sum of products in one expression: one shared carry-save tree, far less than mul + add."
+  },
+  "neg": {
+   "category": "arith",
+   "description": "two's complement negate",
+   "rtl": [
+    "-a"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": -0.5809,
+    "L": 1.7733
+   },
+   "fo4": {
+    "4": 3.11,
+    "6": 3.8,
+    "8": 4.63,
+    "12": 5.98,
+    "16": 6.15,
+    "24": 7.67,
+    "32": 8.86,
+    "48": 9.21,
+    "64": 10.08
+   },
+   "fo4_range": {
+    "8": [
+     4.2,
+     5.5
+    ],
+    "16": [
+     5.3,
+     7.2
+    ],
+    "32": [
+     7.7,
+     10.8
+    ],
+    "64": [
+     8.2,
+     12.7
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 4.27,
+     "sky130hd": 5.49,
+     "asap7": 4.23
+    },
+    "16": {
+     "nangate45": 6.09,
+     "sky130hd": 7.23,
+     "asap7": 5.28
+    },
+    "32": {
+     "nangate45": 7.69,
+     "sky130hd": 10.8,
+     "asap7": 8.37
+    },
+    "64": {
+     "nangate45": 9.83,
+     "sky130hd": 12.7,
+     "asap7": 8.21
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 6.5,
+    "formula_mape_pct_at_test_widths": 4.2,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   }
+  },
+  "abs": {
+   "category": "arith",
+   "description": "absolute value",
+   "rtl": [
+    "a[W-1] ? -a : a"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": -0.7323,
+    "L": 1.9768
+   },
+   "fo4": {
+    "4": 3.18,
+    "6": 4.39,
+    "8": 5.43,
+    "12": 6.07,
+    "16": 7.42,
+    "24": 8.39,
+    "32": 9.02,
+    "48": 10.08,
+    "64": 11.32
+   },
+   "fo4_range": {
+    "8": [
+     3.9,
+     6.9
+    ],
+    "16": [
+     6.1,
+     9.9
+    ],
+    "32": [
+     7.3,
+     10.8
+    ],
+    "64": [
+     10.5,
+     13.0
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 6.93,
+     "sky130hd": 5.94,
+     "asap7": 3.88
+    },
+    "16": {
+     "nangate45": 6.78,
+     "sky130hd": 9.92,
+     "asap7": 6.06
+    },
+    "32": {
+     "nangate45": 9.33,
+     "sky130hd": 10.82,
+     "asap7": 7.28
+    },
+    "64": {
+     "nangate45": 10.55,
+     "sky130hd": 12.96,
+     "asap7": 10.61
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 4.6,
+    "formula_mape_pct_at_test_widths": 1.5,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   }
+  },
+  "min": {
+   "category": "arith",
+   "description": "min / max (compare + mux)",
+   "rtl": [
+    "(a < b) ? a : b"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": 1.7991,
+    "L": 2.2349
+   },
+   "fo4": {
+    "4": 6.15,
+    "6": 7.68,
+    "8": 8.51,
+    "12": 9.93,
+    "16": 10.96,
+    "24": 12.17,
+    "32": 12.82,
+    "48": 13.94,
+    "64": 15.23
+   },
+   "fo4_range": {
+    "8": [
+     6.7,
+     10.0
+    ],
+    "16": [
+     9.0,
+     12.6
+    ],
+    "32": [
+     10.1,
+     15.0
+    ],
+    "64": [
+     12.3,
+     18.4
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 10.02,
+     "sky130hd": 9.18,
+     "asap7": 6.7
+    },
+    "16": {
+     "nangate45": 11.66,
+     "sky130hd": 12.59,
+     "asap7": 8.97
+    },
+    "32": {
+     "nangate45": 13.88,
+     "sky130hd": 14.99,
+     "asap7": 10.12
+    },
+    "64": {
+     "nangate45": 15.59,
+     "sky130hd": 18.42,
+     "asap7": 12.31
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 2.5,
+    "formula_mape_pct_at_test_widths": 4.4,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   }
+  },
+  "sat_add": {
+   "category": "arith",
+   "description": "unsigned saturating add",
+   "rtl": [
+    "(a + b) clamped to max"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": 1.4968,
+    "L": 2.3739
+   },
+   "fo4": {
+    "4": 6.63,
+    "6": 7.12,
+    "8": 8.21,
+    "12": 10.57,
+    "16": 11.43,
+    "24": 12.4,
+    "32": 12.98,
+    "48": 15.31,
+    "64": 15.47
+   },
+   "fo4_range": {
+    "8": [
+     7.6,
+     8.8
+    ],
+    "16": [
+     10.2,
+     12.9
+    ],
+    "32": [
+     11.0,
+     15.3
+    ],
+    "64": [
+     13.5,
+     17.6
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 8.24,
+     "sky130hd": 8.8,
+     "asap7": 7.64
+    },
+    "16": {
+     "nangate45": 11.35,
+     "sky130hd": 12.89,
+     "asap7": 10.19
+    },
+    "32": {
+     "nangate45": 13.0,
+     "sky130hd": 15.34,
+     "asap7": 10.96
+    },
+    "64": {
+     "nangate45": 15.6,
+     "sky130hd": 17.61,
+     "asap7": 13.47
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 7.2,
+    "formula_mape_pct_at_test_widths": 2.1,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   }
+  },
+  "mul": {
+   "category": "mult",
+   "description": "multiplier, full 2W-bit product",
+   "rtl": [
+    "a * b (2W-bit result)"
+   ],
+   "result_width": "2*W",
+   "formula": {
+    "1": -0.5923,
+    "L": 9.3672
+   },
+   "fo4": {
+    "4": 17.99,
+    "6": 23.8,
+    "8": 27.5,
+    "12": 33.61,
+    "16": 36.58,
+    "24": 42.75,
+    "32": 45.67,
+    "48": 51.03,
+    "64": 56.1
+   },
+   "fo4_range": {
+    "8": [
+     24.4,
+     30.9
+    ],
+    "16": [
+     33.4,
+     40.4
+    ],
+    "32": [
+     40.6,
+     50.3
+    ],
+    "64": [
+     49.5,
+     62.2
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 27.54,
+     "sky130hd": 30.93,
+     "asap7": 24.43
+    },
+    "16": {
+     "nangate45": 36.26,
+     "sky130hd": 40.41,
+     "asap7": 33.41
+    },
+    "32": {
+     "nangate45": 46.71,
+     "sky130hd": 50.28,
+     "asap7": 40.57
+    },
+    "64": {
+     "nangate45": 57.28,
+     "sky130hd": 62.21,
+     "asap7": 49.54
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 1.8,
+    "formula_mape_pct_at_test_widths": 1.9,
+    "test_widths": [
+     5,
+     10,
+     20,
+     40
+    ]
+   },
+   "note": "Booth / Wallace tree + final adder. Pipeline above ~16 bits at high clock rates."
+  },
+  "mul_lo": {
+   "category": "mult",
+   "description": "multiplier, low W bits of the product",
+   "rtl": [
+    "a * b (W-bit result)"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": -13.7619,
+    "L": 11.1337
+   },
+   "fo4": {
+    "4": 8.47,
+    "6": 14.04,
+    "8": 21.91,
+    "12": 26.98,
+    "16": 31.98,
+    "24": 37.94,
+    "32": 40.77,
+    "48": 46.71,
+    "64": 51.49
+   },
+   "fo4_range": {
+    "8": [
+     19.4,
+     25.2
+    ],
+    "16": [
+     28.0,
+     36.6
+    ],
+    "32": [
+     36.1,
+     45.4
+    ],
+    "64": [
+     44.9,
+     58.0
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 21.54,
+     "sky130hd": 25.24,
+     "asap7": 19.36
+    },
+    "16": {
+     "nangate45": 31.95,
+     "sky130hd": 36.58,
+     "asap7": 27.99
+    },
+    "32": {
+     "nangate45": 41.33,
+     "sky130hd": 45.42,
+     "asap7": 36.1
+    },
+    "64": {
+     "nangate45": 52.39,
+     "sky130hd": 58.02,
+     "asap7": 44.93
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 10.4,
+    "formula_mape_pct_at_test_widths": 2.9,
+    "test_widths": [
+     5,
+     10,
+     20,
+     40
+    ]
+   }
+  },
+  "mul_const": {
+   "category": "mult",
+   "description": "multiply by a constant (3 non-zero bits: x37)",
+   "rtl": [
+    "a * K"
+   ],
+   "result_width": "W+8",
+   "formula": {
+    "1": -16.4235,
+    "L": 11.4806,
+    "W": -0.3384
+   },
+   "fo4": {
+    "4": 4.88,
+    "6": 14.0,
+    "8": 16.57,
+    "12": 20.5,
+    "16": 23.37,
+    "24": 26.29,
+    "32": 27.52,
+    "48": 30.65,
+    "64": 33.84
+   },
+   "fo4_range": {
+    "8": [
+     14.2,
+     19.8
+    ],
+    "16": [
+     20.3,
+     26.7
+    ],
+    "32": [
+     25.3,
+     31.2
+    ],
+    "64": [
+     31.3,
+     37.6
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 16.19,
+     "sky130hd": 19.83,
+     "asap7": 14.18
+    },
+    "16": {
+     "nangate45": 23.54,
+     "sky130hd": 26.67,
+     "asap7": 20.33
+    },
+    "32": {
+     "nangate45": 26.41,
+     "sky130hd": 31.16,
+     "asap7": 25.34
+    },
+    "64": {
+     "nangate45": 32.99,
+     "sky130hd": 37.57,
+     "asap7": 31.25
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 19.8,
+    "formula_mape_pct_at_test_widths": 11.9,
+    "test_widths": [
+     5,
+     10,
+     20,
+     40
+    ]
+   }
+  },
+  "div": {
+   "category": "div",
+   "description": "unsigned divider (combinational)",
+   "rtl": [
+    "a / b",
+    "a % b"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": -6.8072,
+    "WL": 2.6942
+   },
+   "fo4": {
+    "4": 14.65,
+    "6": 35.44,
+    "8": 58.3,
+    "12": 109.29,
+    "16": 165.09,
+    "24": 284.59,
+    "32": 426.7
+   },
+   "fo4_range": {
+    "8": [
+     48.8,
+     66.7
+    ],
+    "16": [
+     141.8,
+     183.5
+    ],
+    "32": [
+     357.9,
+     474.5
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 66.7,
+     "sky130hd": 60.92,
+     "asap7": 48.77
+    },
+    "16": {
+     "nangate45": 183.46,
+     "sky130hd": 172.91,
+     "asap7": 141.84
+    },
+    "32": {
+     "nangate45": 474.47,
+     "sky130hd": 457.46,
+     "asap7": 357.94
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 1.8,
+    "formula_mape_pct_at_test_widths": 2.8,
+    "test_widths": [
+     5,
+     10,
+     20
+    ]
+   },
+   "note": "Combinational divider: never in one cycle above 8 bits; iterate (1 bit / cycle) or pipeline it."
+  },
+  "mux2": {
+   "category": "mux",
+   "description": "2:1 mux (ternary)",
+   "rtl": [
+    "s ? a : b",
+    "if (s) y = a; else y = b;"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": -0.1022,
+    "L": 1.4587,
+    "W": -0.0332
+   },
+   "fo4": {
+    "4": 2.71,
+    "6": 3.37,
+    "8": 4.01,
+    "12": 4.81,
+    "16": 5.32,
+    "24": 5.82,
+    "32": 5.96,
+    "48": 6.41,
+    "64": 6.6
+   },
+   "fo4_range": {
+    "8": [
+     2.5,
+     6.1
+    ],
+    "16": [
+     3.9,
+     6.7
+    ],
+    "32": [
+     4.3,
+     7.6
+    ],
+    "64": [
+     4.9,
+     8.5
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 4.29,
+     "sky130hd": 6.11,
+     "asap7": 2.46
+    },
+    "16": {
+     "nangate45": 5.8,
+     "sky130hd": 6.7,
+     "asap7": 3.88
+    },
+    "32": {
+     "nangate45": 6.45,
+     "sky130hd": 7.61,
+     "asap7": 4.32
+    },
+    "64": {
+     "nangate45": 6.95,
+     "sky130hd": 8.48,
+     "asap7": 4.87
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 3.0,
+    "formula_mape_pct_at_test_widths": 1.7,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   },
+   "data_input_fo4": 2.2,
+   "note": "Value through the select input, whose fan-out is the width. Through a data input: data_input_fo4."
+  },
+  "bcast": {
+   "category": "fanout",
+   "description": "one bit driving W gates (fan-out W): enable / select broadcast",
+   "rtl": [
+    "a & {W{en}}"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": 1.6613,
+    "W": 0.0777
+   },
+   "fo4": {
+    "4": 1.86,
+    "6": 2.06,
+    "8": 2.28,
+    "12": 2.65,
+    "16": 3.04,
+    "24": 3.89,
+    "32": 4.69,
+    "48": 5.52,
+    "64": 5.77
+   },
+   "fo4_range": {
+    "8": [
+     1.6,
+     3.1
+    ],
+    "16": [
+     2.2,
+     3.9
+    ],
+    "32": [
+     3.3,
+     5.7
+    ],
+    "64": [
+     4.6,
+     6.6
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 3.07,
+     "sky130hd": 2.47,
+     "asap7": 1.57
+    },
+    "16": {
+     "nangate45": 3.87,
+     "sky130hd": 3.33,
+     "asap7": 2.17
+    },
+    "32": {
+     "nangate45": 5.52,
+     "sky130hd": 5.74,
+     "asap7": 3.26
+    },
+    "64": {
+     "nangate45": 6.29,
+     "sky130hd": 6.61,
+     "asap7": 4.62
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 15.0,
+    "formula_mape_pct_at_test_widths": 4.6,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   },
+   "note": "Extra cost of one signal fanning out to W loads; see the fan-out rule."
+  },
+  "mux4": {
+   "category": "mux",
+   "description": "4:1 mux (case on 2 select bits)",
+   "rtl": [
+    "case (s[1:0])"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": 2.4972,
+    "L": 1.1776
+   },
+   "fo4": {
+    "4": 4.79,
+    "6": 5.32,
+    "8": 6.04,
+    "12": 7.21,
+    "16": 7.73,
+    "24": 7.88,
+    "32": 8.06,
+    "48": 9.21,
+    "64": 9.18
+   },
+   "fo4_range": {
+    "8": [
+     4.9,
+     8.2
+    ],
+    "16": [
+     6.7,
+     9.7
+    ],
+    "32": [
+     6.7,
+     10.5
+    ],
+    "64": [
+     7.8,
+     11.6
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 5.46,
+     "sky130hd": 8.22,
+     "asap7": 4.9
+    },
+    "16": {
+     "nangate45": 6.66,
+     "sky130hd": 9.69,
+     "asap7": 7.16
+    },
+    "32": {
+     "nangate45": 6.75,
+     "sky130hd": 10.55,
+     "asap7": 7.37
+    },
+    "64": {
+     "nangate45": 7.82,
+     "sky130hd": 11.56,
+     "asap7": 8.55
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 6.8,
+    "formula_mape_pct_at_test_widths": 3.7,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   },
+   "data_input_fo4": 2.6,
+   "note": "Through the select. A data input costs data_input_fo4."
+  },
+  "mux16": {
+   "category": "mux",
+   "description": "16:1 mux (indexed array read)",
+   "rtl": [
+    "arr[idx]",
+    "case on 4 bits"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": 7.1474,
+    "L": 1.0926
+   },
+   "fo4": {
+    "4": 9.18,
+    "6": 10.05,
+    "8": 10.4,
+    "12": 11.16,
+    "16": 11.82,
+    "24": 12.01,
+    "32": 12.69,
+    "48": 13.13,
+    "64": 13.6
+   },
+   "fo4_range": {
+    "8": [
+     8.1,
+     13.2
+    ],
+    "16": [
+     9.2,
+     15.1
+    ],
+    "32": [
+     10.1,
+     16.3
+    ],
+    "64": [
+     10.4,
+     18.1
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 10.61,
+     "sky130hd": 13.16,
+     "asap7": 8.05
+    },
+    "16": {
+     "nangate45": 11.8,
+     "sky130hd": 15.14,
+     "asap7": 9.25
+    },
+    "32": {
+     "nangate45": 12.45,
+     "sky130hd": 16.28,
+     "asap7": 10.09
+    },
+    "64": {
+     "nangate45": 13.32,
+     "sky130hd": 18.13,
+     "asap7": 10.42
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 2.6,
+    "formula_mape_pct_at_test_widths": 2.2,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   },
+   "data_input_fo4": 6.8,
+   "note": "Through the select (indexed read of an array). A data input costs data_input_fo4."
+  },
+  "shl": {
+   "category": "shift",
+   "description": "variable shift left (barrel shifter)",
+   "rtl": [
+    "a << s"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": -1.134,
+    "L": 2.6861
+   },
+   "fo4": {
+    "4": 4.11,
+    "6": 5.95,
+    "8": 7.02,
+    "12": 8.78,
+    "16": 9.54,
+    "24": 11.55,
+    "32": 12.28,
+    "48": 13.87,
+    "64": 14.21
+   },
+   "fo4_range": {
+    "8": [
+     4.7,
+     9.3
+    ],
+    "16": [
+     7.8,
+     11.5
+    ],
+    "32": [
+     9.9,
+     15.2
+    ],
+    "64": [
+     11.8,
+     17.3
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 7.95,
+     "sky130hd": 9.27,
+     "asap7": 4.69
+    },
+    "16": {
+     "nangate45": 9.63,
+     "sky130hd": 11.51,
+     "asap7": 7.84
+    },
+    "32": {
+     "nangate45": 12.28,
+     "sky130hd": 15.19,
+     "asap7": 9.92
+    },
+    "64": {
+     "nangate45": 14.07,
+     "sky130hd": 17.25,
+     "asap7": 11.82
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 5.5,
+    "formula_mape_pct_at_test_widths": 6.1,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   },
+   "data_input_factor": 0.73,
+   "note": "Through the shift amount. Data through the shifter: data_input_fo4."
+  },
+  "shr": {
+   "category": "shift",
+   "description": "variable logical shift right",
+   "rtl": [
+    "a >> s"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": -1.1538,
+    "L": 2.6801
+   },
+   "fo4": {
+    "4": 4.1,
+    "6": 6.04,
+    "8": 6.82,
+    "12": 8.48,
+    "16": 9.58,
+    "24": 11.48,
+    "32": 12.19,
+    "48": 13.65,
+    "64": 14.59
+   },
+   "fo4_range": {
+    "8": [
+     4.8,
+     9.8
+    ],
+    "16": [
+     7.2,
+     12.7
+    ],
+    "32": [
+     9.8,
+     15.1
+    ],
+    "64": [
+     12.2,
+     17.2
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 6.73,
+     "sky130hd": 9.83,
+     "asap7": 4.79
+    },
+    "16": {
+     "nangate45": 9.65,
+     "sky130hd": 12.72,
+     "asap7": 7.17
+    },
+    "32": {
+     "nangate45": 12.25,
+     "sky130hd": 15.11,
+     "asap7": 9.79
+    },
+    "64": {
+     "nangate45": 14.75,
+     "sky130hd": 17.24,
+     "asap7": 12.22
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 4.5,
+    "formula_mape_pct_at_test_widths": 3.8,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   },
+   "data_input_factor": 0.73,
+   "note": "Through the shift amount. Data through the shifter: data_input_fo4."
+  },
+  "sra": {
+   "category": "shift",
+   "description": "variable arithmetic shift right",
+   "rtl": [
+    "$signed(a) >>> s"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": -1.8591,
+    "L": 2.8192
+   },
+   "fo4": {
+    "4": 3.77,
+    "6": 5.35,
+    "8": 6.54,
+    "12": 8.65,
+    "16": 9.39,
+    "24": 11.68,
+    "32": 12.17,
+    "48": 13.66,
+    "64": 14.49
+   },
+   "fo4_range": {
+    "8": [
+     4.5,
+     9.9
+    ],
+    "16": [
+     7.4,
+     11.6
+    ],
+    "32": [
+     9.6,
+     15.7
+    ],
+    "64": [
+     11.9,
+     18.0
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 6.22,
+     "sky130hd": 9.94,
+     "asap7": 4.52
+    },
+    "16": {
+     "nangate45": 9.63,
+     "sky130hd": 11.62,
+     "asap7": 7.4
+    },
+    "32": {
+     "nangate45": 11.91,
+     "sky130hd": 15.74,
+     "asap7": 9.62
+    },
+    "64": {
+     "nangate45": 14.14,
+     "sky130hd": 18.02,
+     "asap7": 11.94
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 5.2,
+    "formula_mape_pct_at_test_widths": 3.6,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   },
+   "data_input_factor": 0.73,
+   "note": "Through the shift amount. Data through the shifter: data_input_fo4."
+  },
+  "rot": {
+   "category": "shift",
+   "description": "variable rotate",
+   "rtl": [
+    "{a, a} >> s"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": -0.5757,
+    "L": 3.1793
+   },
+   "fo4": {
+    "4": 5.46,
+    "6": 8.42,
+    "8": 8.79,
+    "12": 11.35,
+    "16": 12.12,
+    "24": 15.22,
+    "32": 14.54,
+    "48": 16.89,
+    "64": 17.76
+   },
+   "fo4_range": {
+    "8": [
+     7.5,
+     12.0
+    ],
+    "16": [
+     10.2,
+     15.3
+    ],
+    "32": [
+     12.7,
+     17.4
+    ],
+    "64": [
+     15.3,
+     21.3
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 7.52,
+     "sky130hd": 12.0,
+     "asap7": 7.53
+    },
+    "16": {
+     "nangate45": 11.42,
+     "sky130hd": 15.35,
+     "asap7": 10.16
+    },
+    "32": {
+     "nangate45": 13.87,
+     "sky130hd": 17.41,
+     "asap7": 12.74
+    },
+    "64": {
+     "nangate45": 17.19,
+     "sky130hd": 21.25,
+     "asap7": 15.35
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 9.2,
+    "formula_mape_pct_at_test_widths": 7.0,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   },
+   "data_input_factor": 0.73,
+   "note": "Through the rotate amount. Data through the rotator: data_input_fo4."
+  },
+  "decode": {
+   "category": "decode",
+   "description": "binary to one-hot decoder (S -> W)",
+   "rtl": [
+    "1 << s",
+    "onehot[s]"
+   ],
+   "result_width": "W",
+   "formula": {
+    "1": -0.8806,
+    "L": 1.3474
+   },
+   "fo4": {
+    "4": 1.78,
+    "6": 2.82,
+    "8": 3.13,
+    "12": 3.94,
+    "16": 4.18,
+    "24": 5.18,
+    "32": 5.89,
+    "48": 6.63,
+    "64": 7.71
+   },
+   "fo4_range": {
+    "8": [
+     1.9,
+     4.7
+    ],
+    "16": [
+     2.7,
+     5.7
+    ],
+    "32": [
+     4.2,
+     8.6
+    ],
+    "64": [
+     5.2,
+     10.7
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 4.74,
+     "sky130hd": 3.45,
+     "asap7": 1.88
+    },
+    "16": {
+     "nangate45": 5.72,
+     "sky130hd": 4.69,
+     "asap7": 2.73
+    },
+    "32": {
+     "nangate45": 5.61,
+     "sky130hd": 8.59,
+     "asap7": 4.24
+    },
+    "64": {
+     "nangate45": 8.26,
+     "sky130hd": 10.65,
+     "asap7": 5.2
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 7.8,
+    "formula_mape_pct_at_test_widths": 6.1,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   }
+  },
+  "prio_enc": {
+   "category": "encode",
+   "description": "priority encoder / leading-zero count (for loop)",
+   "rtl": [
+    "for loop: first set bit / leading-zero count"
+   ],
+   "result_width": "S+1",
+   "formula": {
+    "1": 0.8736,
+    "W": 0.4383
+   },
+   "fo4": {
+    "4": 2.77,
+    "6": 3.19,
+    "8": 4.73,
+    "12": 6.09,
+    "16": 7.58,
+    "24": 11.9,
+    "32": 14.85,
+    "48": 22.39,
+    "64": 28.48
+   },
+   "fo4_range": {
+    "8": [
+     3.0,
+     6.2
+    ],
+    "16": [
+     5.8,
+     9.4
+    ],
+    "32": [
+     11.3,
+     17.8
+    ],
+    "64": [
+     20.4,
+     35.5
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 5.63,
+     "sky130hd": 6.2,
+     "asap7": 3.03
+    },
+    "16": {
+     "nangate45": 8.06,
+     "sky130hd": 9.38,
+     "asap7": 5.76
+    },
+    "32": {
+     "nangate45": 16.24,
+     "sky130hd": 17.82,
+     "asap7": 11.32
+    },
+    "64": {
+     "nangate45": 31.79,
+     "sky130hd": 35.54,
+     "asap7": 20.44
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 9.9,
+    "formula_mape_pct_at_test_widths": 8.3,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   },
+   "note": "Written as a for loop it stays a priority chain: linear in W. A tree (log W) is much faster."
+  },
+  "popcount": {
+   "category": "encode",
+   "description": "population count (for loop)",
+   "rtl": [
+    "for loop: sum of a[i]",
+    "$countones(a)"
+   ],
+   "result_width": "S+1",
+   "formula": {
+    "1": -6.5357,
+    "L": 6.0734
+   },
+   "fo4": {
+    "4": 5.6,
+    "6": 8.86,
+    "8": 12.39,
+    "12": 15.92,
+    "16": 17.35,
+    "24": 20.78,
+    "32": 23.36,
+    "48": 26.9,
+    "64": 30.95
+   },
+   "fo4_range": {
+    "8": [
+     10.1,
+     14.3
+    ],
+    "16": [
+     14.6,
+     19.7
+    ],
+    "32": [
+     20.1,
+     26.0
+    ],
+    "64": [
+     27.2,
+     34.4
+    ]
+   },
+   "per_technology": {
+    "8": {
+     "nangate45": 13.17,
+     "sky130hd": 14.34,
+     "asap7": 10.07
+    },
+    "16": {
+     "nangate45": 18.11,
+     "sky130hd": 19.72,
+     "asap7": 14.61
+    },
+    "32": {
+     "nangate45": 24.42,
+     "sky130hd": 26.0,
+     "asap7": 20.08
+    },
+    "64": {
+     "nangate45": 31.73,
+     "sky130hd": 34.41,
+     "asap7": 27.15
+    }
+   },
+   "accuracy": {
+    "formula_max_err_pct_at_fit_widths": 5.7,
+    "formula_mape_pct_at_test_widths": 1.8,
+    "test_widths": [
+     5,
+     7,
+     10,
+     13,
+     20,
+     27,
+     40,
+     53,
+     61
+    ]
+   }
+  }
+ },
+ "fanout": {
+  "free_up_to": 4,
+  "fo4_per_x4": 2.0,
+  "rule": "a signal driving N > 4 loads adds 2.0 * log4(N / 4) FO4 (buffer tree)"
+ },
+ "chaining": {
+  "factor": 0.9,
+  "rule": "stage delay = 0.9 * sum of the operators in series on the longest path (+ fan-out); for a mux or shifter whose data input is on the path use data_input_fo4 / data_input_factor",
+  "measured": {
+   "c_add_lt/16": 0.926,
+   "c_add_lt/32": 0.949,
+   "c_mul_add/16": 0.864,
+   "c_mul_add/32": 0.847,
+   "c_mux_add/16": 1.055,
+   "c_mux_add/32": 1.039,
+   "c_add_mux/16": 0.697,
+   "c_add_mux/32": 0.709,
+   "c_shl_add/16": 0.995,
+   "c_shl_add/32": 0.948,
+   "c_add_shr/16": 0.776,
+   "c_add_shr/32": 0.779,
+   "c_add_add/16": 0.87,
+   "c_add_add/32": 0.793,
+   "c_add_and/16": 0.904,
+   "c_add_and/32": 0.937,
+   "c_add_mux4/16": 0.617,
+   "c_add_mux4/32": 0.655,
+   "c_add_mux16/16": 0.7,
+   "c_add_mux16/32": 0.667,
+   "c_mul_mul/16": 0.782,
+   "c_mul_mul/32": 0.833
+  },
+  "prediction_mape_pct": 7.5,
+  "prediction_max_error_pct": 15.1,
+  "prediction_chains": 14
+ },
+ "accuracy": {
+  "ratio_consistency_mape_pct": 7.5,
+  "ratio_consistency_p90_pct": 16.4,
+  "width_formula": {
+   "held_out_widths": {
+    "n": 298,
+    "mape_pct": 4.1,
+    "p90_pct": 9.5,
+    "max_pct": 33.5
+   },
+   "interpolation": {
+    "n": 298,
+    "mape_pct": 3.7,
+    "p90_pct": 8.9,
+    "max_pct": 29.4
+   },
+   "by_technology": {
+    "nangate45": {
+     "n": 298,
+     "mape_pct": 8.6,
+     "p90_pct": 20.0,
+     "max_pct": 48.7
+    },
+    "sky130hd": {
+     "n": 298,
+     "mape_pct": 9.8,
+     "p90_pct": 18.9,
+     "max_pct": 77.1
+    },
+    "asap7": {
+     "n": 298,
+     "mape_pct": 10.7,
+     "p90_pct": 22.1,
+     "max_pct": 59.0
+    }
+   }
+  },
+  "corners": {
+   "count": 28,
+   "residual_mape_pct": 8.0
+  },
+  "contexts": {
+   "comb": {
+    "ratio": 0.996,
+    "range": [
+     0.34,
+     1.93
+    ]
+   },
+   "ctx": {
+    "ratio": 0.78,
+    "range": [
+     0.27,
+     1.66
+    ]
+   }
+  },
+  "samples_verified": 2701,
+  "samples_failed": 0
+ },
+ "measured_on": {
+  "nangate45": "NanGate45 Open Cell Library, typical (also fast, slow)",
+  "sky130hd": "sky130_fd_sc_hd, tt_025C_1v80 (also 15 other PVT corners)",
+  "asap7": "ASAP7 7.5-track RVT, FF corner, ORFS dont-use cells removed (also TT / SS and LVT / SLVT)"
+ }
+}

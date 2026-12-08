@@ -85,7 +85,9 @@ The tool combines two parts:
   to shorten the critical path (`analyze --llm`); prompt/context export for any LLM or agent
   (`context --with-prompt`) whose answer is read back with `--llm-answer`; a design assessment by
   Claude Code or Codex that reads the report and the RTL and says whether the design is good and
-  where to improve it (`rtlq assess`).
+  where to improve it (`rtlq assess`); an operator cost table in FO4 (any width 4-64 bits, 3
+  libraries, 28 corners) and a stage budget for an RTL generator, as a compact timing card or a
+  prompt block, with a check of its timing plan (`rtlq opcost`).
 * **Resources:** uses **at most 4 CPUs** by default (affinity mask, inherited by Yosys and the workers).
 * **Easy to install:** only Python is needed. Yosys and the SystemVerilog front-end ship as a
   WebAssembly wheel that behaves the same on Linux, macOS and Windows.
@@ -340,6 +342,7 @@ rtlq analyze -f examples/sv_mac/mac.f --top mac_top --tech asap7 --critical-path
 | `rtlq analyze` | Estimate the critical path of one design (main command) |
 | `rtlq batch` | Analyse and rank many designs in parallel (one file per design) |
 | `rtlq assess` | Analyse, then have an AI agent (Claude Code, Codex, Claude API or any LLM) assess the design from the report and the RTL and say where to improve it |
+| `rtlq opcost` | Operator delay costs in FO4 for RTL generation: the timing card (JSON) or prompt block with the logic budget per stage for a clock, technology and corner, and the check of an LLM's timing plan |
 | `rtlq context` | Export Markdown context / prompt for an LLM |
 | `rtlq techgen` | Build a technology file (cell delays) from a Liberty `.lib` |
 | `rtlq calibrate` | Calibrate the model against your synthesis results |
@@ -664,6 +667,31 @@ when the rating is worse, for a quality gate.
 
 ### 6.9 Using rtlq in an LLM RTL-generation pipeline
 
+**Before generation: an operator budget.** `rtlq opcost` gives the LLM the delay of 37 RTL operators
+in FO4 at any width from 4 to 64 bits (measured at 18 widths, plus a four-term formula), measured by
+synthesis on NanGate45, Sky130 HD and ASAP7 and scaled to 28 corners, and the logic budget of one
+register-to-register stage at the target clock, so that it plans balanced stages instead of one long
+critical path. The LLM answers with a *timing plan* (the operators on the longest path of every
+stage), which is checked before the RTL is written:
+
+```bash
+rtlq opcost --format card --clock 1000 --tech asap7 --corner rvt_tt --compact > card.json  # agent input (3.4 KB JSON)
+rtlq opcost --clock 1000 --tech asap7 > budget.md     # the same as a Markdown prompt block
+rtlq opcost --check plan.json --corner rvt_tt         # stage costs against the budget; exit 1 if over
+rtlq opcost --format corners                          # unit, register overhead, operator delays (ps), Fmax per corner
+```
+
+`--clock` is the target clock period in ps (1000 = 1 GHz); it turns into the logic budget of one stage
+in units of the chosen technology and corner.
+
+The table, the measurement method, the rules for adding operators up and the accuracy (timing plans
+predict the reference minimum period within 8.6 % on average on the nominal corners and 10.2 % on
+six extreme corners; the timing engine agrees with OpenSTA within 1 %) are in
+**[docs/op_costs.md](docs/op_costs.md)**; the parameters of all 28 corners in
+**[docs/op_costs_corners.md](docs/op_costs_corners.md)**.
+
+**After generation: check and rank the RTL.**
+
 ```bash
 # quality gate in CI: fail unless the design reaches 500 MHz
 rtlq analyze -f rtl.f --top core --clock 2000 --quiet --json timing.json --fail-on-violation
@@ -828,18 +856,22 @@ RTL_Quality/
 │   ├── advise.py            # rule-based RTL change suggestions from the critical paths (no LLM)
 │   ├── llm.py               # review, suggested RTL changes, context export (Claude or any LLM)
 │   ├── assess.py            # `rtlq assess`: bundle, tool facts, Claude Code / Codex / API agents, checks
+│   ├── opcost.py            # `rtlq opcost`: operator costs in FO4, stage budget, timing-plan check
 │   ├── cpu.py               # CPU budget (affinity + thread limits)
 │   ├── prompts/             # AI prompts: system/user prompts, JSON schemas
 │   └── tech/                # nangate45.yaml, sky130hd.yaml, asap7.yaml, unit.yaml
 ├── docs/
 │   ├── flow.md              # how the tool works, step by step, with diagrams
+│   ├── op_costs.md          # operator delay costs in FO4 for RTL generation: method, table, accuracy
+│   ├── op_costs_corners.md  # their parameters (unit, registers, delays in ps, Fmax) at the 28 corners
 │   ├── benchmarks/          # how rtlq was evaluated: method (README.md), results against
 │   │                        #   OpenROAD / ASAP7 (asap7.md), NanGate45 / Sky130 / Vivado (nangate45.md)
 │   ├── img/                 # black-and-white flow diagrams (SVG)
 │   └── make_diagrams.py     # regenerates the diagrams
 ├── examples/
 │   ├── bench/               # 31 benchmark designs (generated by make_bench.py)
-│   └── sv_mac/              # multi-file SystemVerilog example + file list + exceptions
+│   ├── sv_mac/              # multi-file SystemVerilog example + file list + exceptions
+│   └── timing_plan/         # timing plans of a 32-bit MAC for `rtlq opcost --check`
 ├── tests/                   # pytest (engine, front-end, calibration, offline LLM with canned responses)
 ├── install.sh / install.ps1 # one-command installers (Linux/macOS, Windows)
 └── pyproject.toml
