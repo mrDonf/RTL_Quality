@@ -688,7 +688,9 @@ The table, the measurement method, the rules for adding operators up and the acc
 predict the reference minimum period within 8.6 % on average on the nominal corners and 10.2 % on
 six extreme corners; the timing engine agrees with OpenSTA within 1 %) are in
 **[docs/op_costs.md](docs/op_costs.md)**; the parameters of all 28 corners in
-**[docs/op_costs_corners.md](docs/op_costs_corners.md)**.
+**[docs/op_costs_corners.md](docs/op_costs_corners.md)**; a self-contained specification of
+`op_costs.json` for other RTL-generation flows (every field, the rules, a reference implementation
+in standard-library Python, test vectors) in **[docs/op_costs_json.md](docs/op_costs_json.md)**.
 
 **After generation: check and rank the RTL.**
 
@@ -864,6 +866,7 @@ RTL_Quality/
 │   ├── flow.md              # how the tool works, step by step, with diagrams
 │   ├── op_costs.md          # operator delay costs in FO4 for RTL generation: method, table, accuracy
 │   ├── op_costs_corners.md  # their parameters (unit, registers, delays in ps, Fmax) at the 28 corners
+│   ├── op_costs_json.md     # specification of op_costs.json for any flow: fields, rules, reference code, test vectors
 │   ├── benchmarks/          # how rtlq was evaluated: method (README.md), results against
 │   │                        #   OpenROAD / ASAP7 (asap7.md), NanGate45 / Sky130 / Vivado (nangate45.md)
 │   ├── img/                 # black-and-white flow diagrams (SVG)

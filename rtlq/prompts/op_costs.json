@@ -2656,7 +2656,7 @@
     ]
    },
    "data_input_factor": 0.73,
-   "note": "Through the shift amount. Data through the shifter: data_input_fo4."
+   "note": "Through the shift amount. Data through the shifter: data_input_factor x this cost."
   },
   "shr": {
    "category": "shift",
@@ -2736,7 +2736,7 @@
     ]
    },
    "data_input_factor": 0.73,
-   "note": "Through the shift amount. Data through the shifter: data_input_fo4."
+   "note": "Through the shift amount. Data through the shifter: data_input_factor x this cost."
   },
   "sra": {
    "category": "shift",
@@ -2816,7 +2816,7 @@
     ]
    },
    "data_input_factor": 0.73,
-   "note": "Through the shift amount. Data through the shifter: data_input_fo4."
+   "note": "Through the shift amount. Data through the shifter: data_input_factor x this cost."
   },
   "rot": {
    "category": "shift",
@@ -2896,7 +2896,7 @@
     ]
    },
    "data_input_factor": 0.73,
-   "note": "Through the rotate amount. Data through the rotator: data_input_fo4."
+   "note": "Through the rotate amount. Data through the rotator: data_input_factor x this cost."
   },
   "decode": {
    "category": "decode",

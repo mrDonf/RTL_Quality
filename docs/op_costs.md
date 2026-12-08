@@ -11,7 +11,7 @@ technology and corner, and a way to check a pipeline plan before any RTL is writ
 
 | File | Content |
 |---|---|
-| [`rtlq/prompts/op_costs.json`](../rtlq/prompts/op_costs.json) | The cost table (schema `rtlq.op_costs/2`): 37 operators, measured at 9 widths from 4 to 64 bits, a formula for any width, 3 libraries, 28 corners |
+| [`rtlq/prompts/op_costs.json`](../rtlq/prompts/op_costs.json) | The cost table (schema `rtlq.op_costs/2`): 37 operators, measured at 9 widths from 4 to 64 bits, a formula for any width, 3 libraries, 28 corners; every field explained in [op_costs_json.md](op_costs_json.md) |
 | `rtlq opcost --format card` | The **timing card**: the compact JSON an RTL-generation agent reads (budget, costs, rules, plan format), 3.4 KB |
 | [`rtlq/prompts/timing_plan_schema.json`](../rtlq/prompts/timing_plan_schema.json) | The *timing plan* the agent returns before writing RTL: the operators on the longest path of every stage |
 | `rtlq opcost` | Prints the card, a Markdown prompt block or the table, or checks a timing plan |

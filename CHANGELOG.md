@@ -25,7 +25,9 @@ measured register to register by timing-driven synthesis and STA on NanGate45, S
 same as a Markdown block; `--check plan.json` costs the agent's timing plan
 (`rtlq/prompts/timing_plan_schema.json`) against the budget; `--format corners` (or `corners-json`)
 lists the parameters of every corner: FO4, ps per unit, register overhead, operator delays in ps and
-the highest clock of one-operator stages. See `docs/op_costs.md` and `docs/op_costs_corners.md`.
+the highest clock of one-operator stages. See `docs/op_costs.md` and `docs/op_costs_corners.md`;
+`docs/op_costs_json.md` specifies the file for other flows (fields, rules, reference implementation,
+test vectors).
 
 **Evaluation documented.** `docs/benchmarks/README.md` describes how rtlq was compared with full
 implementation flows (reference minimum period, endpoint name matching, every metric, how to repeat
