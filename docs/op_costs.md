@@ -1,89 +1,154 @@
-# Operator delay costs for RTL generation
+# Timing-aware RTL generation: instructions for the agent
 
-When an LLM writes RTL, it decides how much logic goes between two registers without knowing what
-that logic costs in time. A design then often has one register-to-register stage much longer than
-the others (a multiplier followed by an adder and a compare in the same cycle, a priority encoder
-written as a loop), and that one stage sets the clock of the whole design.
+You generate synthesizable RTL (Verilog / SystemVerilog) for standard-cell ASIC implementation.
+Besides being functionally correct, the RTL must not have **one critical path much longer than the
+rest**: the longest register-to-register path sets the clock of the whole design. With a target
+clock, no path may be longer than the clock allows; without one, you choose the target from the
+design itself (section 2.2). You plan the timing with three files:
 
-This page gives the LLM, or anyone planning a pipeline, the cost of every common RTL operator at any
-width from 4 to 64 bits in a technology-independent unit, a budget per stage for a given clock,
-technology and corner, and a way to check a pipeline plan before any RTL is written:
-
-| File | Content |
+| File | Use |
 |---|---|
-| [`rtlq/prompts/op_costs.json`](../rtlq/prompts/op_costs.json) | The cost table (schema `rtlq.op_costs/2`): 37 operators, measured at 9 widths from 4 to 64 bits, a formula for any width, 3 libraries, 28 corners; every field explained in [op_costs_json.md](op_costs_json.md) |
-| `rtlq opcost --format card` | The **timing card**: the compact JSON an RTL-generation agent reads (budget, costs, rules, plan format), 3.4 KB |
-| [`rtlq/prompts/timing_plan_schema.json`](../rtlq/prompts/timing_plan_schema.json) | The *timing plan* the agent returns before writing RTL: the operators on the longest path of every stage |
-| `rtlq opcost` | Prints the card, a Markdown prompt block or the table, or checks a timing plan |
-| [`examples/timing_plan/`](../examples/timing_plan) | Two plans of a 32-bit MAC, one over budget and one that meets the clock |
-| `validation/opcost/` (local, not in the repository) | The measurement, the analysis and the checks of this page |
+| `op_costs.json` | the data: delay cost of 37 RTL operators at any width from 4 to 64 bits, and the conversion to ps for each technology and corner |
+| `op_costs_json.md` | how to read the data and compute an operator cost, a stage cost and a budget; the operator catalogue; all corners; the plan format; reference code |
+| `op_costs.md` (this file) | how to design the RTL with these numbers: workflow, rules, techniques, output |
 
-## 1. The unit: FO4
+Costs are in **units** (about one inverter delay each). A stage budget is a number of units, so
+you compare costs with the budget directly; only the budget depends on the clock, technology and
+corner. Without a clock you work in units only, and the technology turns the result into ps.
 
-Every delay is expressed in **FO4**: the delay of the smallest inverter of a library driving four
-copies of itself, the mean of its rise and fall delays in a chain of such inverters (each with the
-slew it produces itself). FO4 is the usual technology-independent unit of logic depth:
-high-performance processors use roughly 15-30 FO4 per stage; at 1 GHz on ASAP7 (RVT, TT) a cycle is
-about 51 FO4.
+## 1. What you receive and what you return
 
-| Library, nominal corner | FO4 cell | FO4 | Register overhead (clock-to-Q + setup) |
-|---|---|---:|---:|
-| NanGate45, typical | `INV_X1` | 22.0 ps | 5.5 FO4 |
-| Sky130 HD, tt 25 °C 1.8 V | `sky130_fd_sc_hd__inv_1` | 80.3 ps | 4.8 FO4 |
-| ASAP7 RVT, FF | `INVx1_ASAP7_75t_R` | 14.4 ps | 3.9 FO4 |
+From the request, take (and state as an assumption when missing):
 
-The logic one register-to-register stage may hold is
+* the function and the interface (ports, widths, signedness, reset, valid / enable handshake);
+* `clock_ps`, the target clock period in ps (1000 ps = 1 GHz); **optional**: without it, follow
+  section 2.2;
+* the technology and corner (`asap7`, `nangate45`, `sky130hd`; corners in `op_costs_json.md`,
+  section 4); without a corner use the nominal one; without a technology, work in units (with a
+  clock, ask for the technology: a clock cannot be checked without it);
+* latency and throughput constraints (a fixed latency, one result per cycle or not);
+* which ports are registered. Default: inputs come from registers of the sender at the start of
+  the cycle, outputs go to registers of the receiver (so a path from an input port to a register,
+  or from a register to an output port, is a full stage).
 
-```text
-budget (units) = clock period / (ps per unit) - register overhead (units)
+Return, in this order:
+
+1. **Assumptions** (one line each); without a clock, the target you chose and why (section 2.2).
+2. **Timing plan** (JSON, format in `op_costs_json.md` section 9): every stage, the operators in
+   series on its longest path, their widths.
+3. **Check of the plan**: for each stage its cost, its share of the budget (or of your target)
+   and its status; the estimated minimum period.
+4. **RTL** that implements exactly that plan.
+5. **Risks**: stages above 85 % of the budget, estimates marked approximate, open questions.
+
+## 2. Targets
+
+In every case: **no register-to-register path much longer than the rest.** Every unit by which the
+longest stage exceeds what it has to be is lost in every cycle of the whole design.
+
+```
+stage cost     = 0.9 x sum of the operators in series on its longest path   (one operator: x 1)
+                 + fan-out term                                   (op_costs_json.md, section 6)
 ```
 
-where *ps per unit* is the FO4 of the library and corner times one factor per library and corner
-(section 4). `rtlq opcost --clock PS --tech T [--corner C]` computes it.
+### 2.1 With a clock (`clock_ps` given)
 
-## 2. How the costs were measured
-
-Every operator was put between registers and synthesised on its own, on the three libraries:
-
-```systemverilog
-always_ff @(posedge clk) begin
-  a <= a_i; b <= b_i; c <= c_i; d <= d_i; s <= s_i;   // operands from registers
-  y <= OP(a, b, c, d, s);                              // result into a register
-end
+```
+budget (units) = clock_ps / ps_per_unit - overhead_units          (op_costs_json.md, section 7)
 ```
 
-* **Widths.** 18 widths per operator: 4, 6, 8, 12, 16, 24, 32, 48 and 64 bits to build the table
-  and fit the formula, and 5, 7, 10, 13, 20, 27, 40, 53 and 61 bits, never used in the fit, to test
-  it. Multipliers, multi-product sums and the divider at fewer widths (the divider up to 32 bits).
-* **Synthesis:** Yosys with Kogge-Stone carry logic and Booth multipliers, then ABC mapping onto the
-  library for minimum delay (`strash; balance; dch -f; map -D; topo; buffer -p; upsize; dnsize`). On
-  ASAP7 the cells that OpenROAD-flow-scripts does not use were removed.
-* **Timing:** a static timing analysis with the Liberty NLDM tables, rise and fall propagated
-  separately through every cell according to its unateness, delay and slew from the actual load, as
-  OpenSTA does (section 5: within 1 % of OpenSTA). Every net is driven directly or through the
-  fastest buffer tree, as timing repair does. No wires. Only register-to-register paths are timed.
-* **Cost** of an operator = minimum period of its design - minimum period of the same design with
-  `y <= a` (no logic), divided by the FO4 of the library. Clock-to-Q, setup and the register load
-  cancel out.
-* **Shared value:** the geometric mean over the three libraries at their nominal corner.
-* **Functional check.** Every synthesised sample is simulated, gate by gate with the Liberty
-  functions of its cells, on 256 vectors (random, equal operands, all-ones carries, small values,
-  one-hot, around the constant) over three clock cycles, and compared with a reference model of the
-  operator. A sample that is not the operator (a mistake in the template, a wrong optimisation) is
-  rejected instead of entering the table.
+| Rule | Target |
+|---|---|
+| Hard | every stage cost <= budget |
+| Margin | every stage cost <= **0.85 x budget** (the costs do not include wire delay; place and route slows a design down, more at 7 nm than at 130 nm) |
+| Slack | when the clock is met, still shorten a path that is much longer than the others if that needs no extra register (section 5: one expression for a sum, compute in parallel and select late, a tree): its slack helps place and route |
+| Economy | no more stages and registers than needed for the targets above: latency and area count |
+| Correctness | never change the function to meet timing; if the targets cannot be met, say so and give the clock that can be met |
 
-In total 2,869 synthesis runs: 37 operators at up to 18 widths, 11 two-operator chains, 14
-operators on 28 corners, and 13 operators in two other contexts (section 5). **All 2,701
-register-to-register samples were functionally checked: 0 failures**; the other contexts have
-different ports and are not simulated.
+Nominal corners (all 28 corners with their budgets: `op_costs_json.md`, section 4):
 
-## 3. The table, and a formula for any width
+| Technology | Nominal corner | 1 unit (ps) | Registers (units) | Budget at 250 ps | 500 ps | 1000 ps | 2000 ps | 5000 ps | 10000 ps |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| ASAP7 (7 nm) | `rvt_ff` | 11.54 | 4.82 | 16.8 | 38.5 | 81.8 | 168.5 | 428.5 | 861.7 |
+| NanGate45 (45 nm) | `typical` | 23.03 | 5.23 | 5.6 | 16.5 | 38.2 | 81.6 | 211.9 | 429.0 |
+| Sky130 HD (130 nm) | `tt_025C_1v80` | 94.93 | 4.08 | none | 1.2 | 6.5 | 17.0 | 48.6 | 101.3 |
 
-Cost in units (FO4 at the shared scale) of the path through the operator, by operand width W. The
-value is the path through the slowest input: the select of a mux, the amount of a shift. *Data
-input* is the cost when only a data operand of a mux or shifter is on the path.
+"none": the clock does not even cover the registers. A 32-bit adder costs 11.3 units: a 1000 ps
+stage holds about seven in series on ASAP7, none on Sky130 HD.
 
-| Operator | RTL | 4 b | 8 b | 16 b | 32 b | 64 b | any width W | data input |
+### 2.2 Without a clock
+
+No timing requirement: choose the target yourself, so that the critical path is set only by what
+cannot be shortened, and everything else fits under it.
+
+1. **Restructure first** (section 5): one expression for multi-operand sums, trees instead of
+   chains, compute in parallel and select late.
+2. **Floor F** = the largest of:
+   * every feedback loop (the logic from a register back to itself, after restructuring): it cannot
+     be pipelined;
+   * every operator kept in one piece. Keep every operator in one piece except multipliers wider
+     than 16 bits (split into partial products of at most 16 x 16, section 5), dividers wider than
+     8 bits (iterative or pipelined), and priority chains (`if / else if`, `for` loops: trees or
+     `case`).
+3. **Target T = max(F, 20 units).** 20 units is about two 32-bit adders in series; below that,
+   registers (about 5 units of clock-to-Q and setup each, plus their flip-flops) cost more than
+   they gain.
+4. **Place registers** so that every stage <= T; add no register to a path that is already <= T,
+   and keep the latency as low as that allows. If the specification fixes the latency (a single
+   cycle, a combinational block), keep it and only restructure, so that the longest path is as
+   short as the function allows.
+5. **Report** T, the longest stage, the latency, and the estimated minimum period
+   (longest stage + overhead_units) x ps_per_unit at the nominal corner of the technology given,
+   or of all three technologies when none is given. In the plan, give `target_units` = T instead of
+   `clock_ps` (`op_costs_json.md`, section 9).
+
+## 3. Workflow
+
+1. **Dataflow.** List every operation of the function with its operator name and width W (mapping
+   in section 6, catalogue in `op_costs_json.md` section 3) and the dependencies between them.
+2. **Feedback loops first.** Find every loop through a register: accumulator, counter, state
+   machine, running min / max, CRC / LFSR, iterative divider. The logic from such a register back
+   to itself must fit in **one** stage: pipeline registers cannot be inserted into a loop without
+   changing the function. If a loop does not fit, restructure it (section 5) or report the
+   minimum clock.
+3. **Cost the feed-forward logic.** For each path from a register to a register: sum the operators
+   in series, x 0.9 when there are two or more, plus the fan-out term. Parallel branches do not add:
+   take the most expensive one.
+4. **Place the pipeline registers.** Walk along the longest path and cut before the running cost
+   exceeds the target (0.85 x budget with a clock, T without one). Prefer cuts where few bits cross (fewer flip-flops) and
+   right after an expensive operator. An operator that alone exceeds the target must be
+   restructured (section 5); a register cannot cut through it.
+5. **No dominant path.** Move registers so that no stage is much longer than the others; merge
+   two neighbouring stages when their sum (x 0.9) still fits the target (fewer registers, lower
+   latency); keep the valid / enable / control signals aligned with the data (one register per
+   stage for each).
+6. **Write and check the plan** (rules in `op_costs_json.md` section 7; with code: the reference
+   implementation in its section 10). Iterate until every stage meets the target.
+7. **Write the RTL** following the plan register by register (section 8 below).
+8. **Review** with the checklist (section 10).
+
+## 4. Cost cheat sheet
+
+Relative to a 32-bit adder (11.3 units), at 32 bits:
+
+| Class | Cost / adder |
+|---|---|
+| bitwise AND / OR / XOR | 0.1-0.15 |
+| equality with a constant, reduction AND / OR, decode | 0.4-0.5 |
+| equality of two variables, compare with a constant, 2:1 mux (through the select) | 0.5 |
+| magnitude compare, 4:1 mux, increment, negate, abs | 0.7-0.8 |
+| add, sub, min / max, saturating add, variable shift, 16:1 mux | 1.0-1.15 |
+| 3-operand sum, priority encoder (for loop) | 1.3-1.4 |
+| 4-operand sum | 1.6 |
+| popcount | 2.1 |
+| multiplier (32 x 32), its low half | 3.6-4.1 |
+| sum of 2 / 4 products | 5.2-5.9 |
+| combinational divider | 38 |
+
+All operators in units (W = operand width as defined in the catalogue of `op_costs_json.md`; any
+other width: interpolate, or use the formula, as in `op_costs_json.md` section 5):
+
+| Operator | RTL | 4 b | 8 b | 16 b | 32 b | 64 b | formula (any W) | data input |
 |---|---|---:|---:|---:|---:|---:|---|---|
 | `not` | `~a` | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.006 |  |
 | `and` | `a & b`, `a \| b` | 1.3 | 1.3 | 1.3 | 1.3 | 1.3 | 1.27 |  |
@@ -123,320 +188,179 @@ input* is the cost when only a data operand of a mux or shifter is on the path.
 | `prio_enc` | `for loop: first set bit / leading-zero count` | 2.8 | 4.7 | 7.6 | 15 | 28 | 0.874 + 0.438 W |  |
 | `popcount` | `for loop: sum of a[i]`, `$countones(a)` | 5.6 | 12 | 17 | 23 | 31 | -6.54 + 6.07 log2W |  |
 
-`div` at 64 bits comes from the formula (measured up to 32 bits).
+The last column is the cost when only a **data** input is on the path: a fixed value for muxes
+(their select ready early), a factor on the table value for shifters (their amount ready early).
+`div` at 64 bits comes from the formula (its table ends at 32 bits).
 
-**Any width.** For widths between the columns (5-7, 9-15, 17-31, 33-63 bits, as generated RTL often
-has) the cost is given by one formula of up to four terms,
+## 5. Techniques to shorten a path
 
-```text
-units(W) = a + b * log2(W) + c * W + d * W * log2(W)        (a missing term is 0)
-```
+The costs below are at 32 bits unless noted, from the table.
 
-with the coefficients of the column *any width W* (`formula` in the JSON file). For every operator
-the terms were chosen by leave-one-out cross-validation on the 9 fit widths, preferring fewer terms:
-most operators are `a + b log2W` (a tree of depth log W), the priority encoder written as a loop is
-linear in W, the divider W log W. Tools (`rtlq opcost`, `opcost.cost`) interpolate the measured
-widths in log2 W and use the formula outside them; the card gives both.
+| Situation | Better structure | Effect (units) |
+|---|---|---|
+| `a + b + c` as two additions in series, or through intermediate signals | one expression `a + b + c` (`add3`); four terms: `add4` | 20.3 -> 15.4; three adders 30.4 -> 17.9 |
+| a compare against a value that is a constant | keep the constant in the expression (`lt_const`, `eq_const`) | 8.2 -> 5.7 (`<`), 6.0 -> 4.7 (`==`) |
+| `y = a + ((a < b) ? c : d)`: the adder waits for the compare and the mux | `y = (a < b) ? a + c : a + d`: both sums in parallel, the compare only drives the final select | 22.9 -> 12.7 (the longer of compare -> select 12.7 and add -> data input 12.1) |
+| a chain of `if / else if` (8 levels) | a parallel `case` / one-hot select when the conditions are exclusive | 8 x `mux2` = 42.9 -> `mux16` 12.7 |
+| a priority encoder or leading-zero count written as a `for` loop (linear in W) | a tree (log W levels) | the loop is 14.9 at 32 bits, 28.5 at 64 |
+| a wide multiplier over budget | partial products in one stage, their sum (with the accumulation, if any) in the next (section 9) | 32 x 32: 45.7 -> 36.6 (16 x 16) + a multi-operand sum |
+| a combinational divider (58 at 8 bits, 165 at 16, 427 at 32) | iterative (one quotient bit per cycle: one `sub` and one data `mux2`, 12.2 at 32 bits) or a pipeline of such steps | never combinational above 8 bits |
+| only the low W bits of a product are used | `mul_lo` (W-bit result) | 45.7 -> 40.8 |
+| a multiplication by a constant | keep the constant (`mul_const`; few non-zero bits) | 45.7 -> 27.5 |
+| a signal (enable, select, operand) driving many loads | duplicate its register so that each copy drives fewer loads | fan-out term: +2 per factor 4 above 4 loads (16: +2, 64: +4, 256: +6) |
+| a condition needed early in a stage | compute it one stage earlier and register it (look-ahead flag, precomputed next state) | removes the compare from the stage |
+| more bits than the function needs | compute only the needed width (truncate, keep a carry only where used) | cost grows with log W for most operators |
+| a variable shift whose amount is ready early, data late | nothing to change: mark `via: "data"` | 12.3 -> 9.0 |
+| a feedback loop over budget (accumulator, counter) | keep only the loop's own operator in the loop (one multi-operand sum, `inc`); move everything else to earlier stages (pre-add, pre-multiply) | loop cost = its own operators only |
 
-**Accuracy at the widths not used in the fit** (298 measurements, shared value):
+Constant shifts, bit and part selects with constant indices, concatenation and zero / sign
+extension are wires (cost 0): use them to align operands (two partial products that do not overlap
+in bit position are concatenated, not added).
 
-| | mean error | 90 % of the values within | worst |
-|---|---:|---:|---:|
-| Formula | 4.1 % | 9.5 % | 34 % (`red_and`, 7 bits) |
-| Interpolation of the measured widths | 3.7 % | 8.9 % | 29 % |
-| Formula against one library (after its factor) | 8.6-10.7 % | 19-22 % | |
+## 6. Mapping RTL to operators
 
-The largest errors are at 5-10 bits on operators of a few FO4, where one gate more or less is
-20-30 % (`red_and` 7 bits +34 %, `mul_const` 5 bits -31 %, `lt_const` 5 bits -29 %): about 1 FO4 in
-absolute value. Per operator (`accuracy.formula_mape_pct_at_test_widths` in the JSON file): adders,
-multipliers, muxes and the divider are within 1-4 %, shifters 4-7 %, compares with a constant and
-`prio_enc` 6-10 %, `mul_const` 12 % (the constant 37 is reduced differently at each width).
+* **W** is the operand width, as defined per operator in the catalogue of `op_costs_json.md`:
+  the widest operand for most operators; for `mul` the width of each operand (16 x 16 -> W = 16,
+  32-bit product); the data word width of a mux; the number of outputs of `decode`; the number of
+  input bits of `prio_enc`, `popcount` and the reductions.
+* `c ? a : b`, `if / else` on one signal: `mux2`; `case` on 2 bits: `mux4`; `arr[idx]` with 16
+  entries, `case` on 4 bits: `mux16`; a chain of `if / else if`: `mux2` with `count` = depth.
+* A path entering a mux or a shifter through its data input: `via: "data"`; through its select or
+  amount: the default cost.
+* `a + b + c` in one expression: `add3`; four terms: `add4`; `a*b + c*d`: `dot2`; four products:
+  `dot4`. Separate statements with a register in between are separate operators in different
+  stages.
+* `a + 1`, `a - 1`: `inc`; `a == K`: `eq_const`; `a < K`: `lt_const`; `a * K`: `mul_const`.
+* An operator not in the table: compose it from listed operators in series (a 3-input min: two
+  `min`), or take the closest one and mark the estimate approximate. Do not extrapolate muxes beyond
+  16 inputs or widths far above 64: split them (a 64:1 mux = `mux16` then `mux4`, in series).
+* Fan-out: a signal on the path that drives many loads (an enable or select fanned out to a wide
+  register, an operand broadcast to many gates) adds the fan-out term: give the largest number of
+  loads as `max_fanout` of the stage. The select fan-out of a mux of W bits is already in the mux's
+  cost. `bcast` is the same effect written as an operator (the gate and its fan-out): use `bcast`
+  or `max_fanout`, not both.
+* Control logic (state machines, handshakes): cost the next-state and output logic with the same
+  operators (compares, decodes, muxes); keep it shallow and register the outputs that drive wide
+  datapaths.
 
-**What the table says, in ratios** (at 32 bits, relative to a 32-bit adder = 1):
+## 7. Reading a plan check
 
-| | and | mux2 | compare | add | shift | add3 | popcount | mul | 4-product sum | div |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| ratio | 0.1 | 0.5 | 0.7 | 1.0 | 1.1 | 1.4 | 2.1 | 4.1 | 5.9 | 38 |
+| Status | Meaning | Action |
+|---|---|---|
+| `over budget` | with a clock: stage > budget | split or restructure: required |
+| `tight` | with a clock: stage > 90 % of the budget | restructure or move a register (target: 85 %) |
+| `over target` | without a clock: stage > your target T | split or restructure, or raise T and say why |
+| `ok` | otherwise | |
 
-* Most operators grow with **log W**: doubling the width of an adder adds about 2 FO4, of a
-  multiplier about 9 FO4.
-* Two exceptions grow much faster: a **priority encoder or leading-zero count written as a `for`
-  loop** stays a chain and is **linear in W** (28 FO4 at 64 bits, as much as two adders), and a
-  combinational **divider** grows as W log W (58 FO4 at 8 bits, 427 FO4 at 32 bits).
-* **Several operands in one expression** cost far less than the operators in series: `a + b + c`
-  is 1.4 adders (one carry-save level + one adder), `a*b + c*d + e*f + g*h` is 1.5 multipliers,
-  because synthesis builds one carry-save tree.
-* A **compare with a constant** and an **equality** each cost 50-70 % of a magnitude compare
-  of two variables.
+Estimated minimum period of the design = (longest stage + overhead_units) x ps_per_unit. Look at
+the longest stage in every case: if it is not a feedback loop, an operator kept in one piece or
+needed by the clock, it can be shortened.
 
-## 4. Libraries and corners
+## 8. Writing the RTL
 
-In FO4 units the ratios between operators hold across libraries; one factor per library remains
-(`technology_scale`: NanGate45 1.05, Sky130 HD 1.18, ASAP7 0.80). After that factor, the cost of an
-operator on one library differs from the shared value by 7.5 % on average, 16 % for 90 % of the
-values. The ratio of a 32-bit multiplier to a 32-bit adder, for example, is 3.9, 3.9 and 4.4 on the
-three libraries; of a 2:1 mux to the adder, 0.54, 0.59 and 0.47.
+* One clocked block per pipeline register group; name the registers after their stage (`prod_q`,
+  `sum_s2`) and keep the names of the plan.
+* Above every stage, a comment with its plan entry and cost:
+  `// stage acc: add4[64] -> mux2[64] (data) = 19.7 / 47.2 units (42 %)`.
+* Write each operation the way it was costed: a multi-operand sum as one expression, exclusive
+  conditions as a `case` (or `unique case`) rather than an `if / else if` chain, constants inside
+  the expression, explicit widths (an unintended 64-bit context doubles the width of an adder).
+* Carry the valid / enable / control bits through the same number of stages as the data.
+* Synchronous design only: no latches (assign every signal in every branch of a combinational
+  block), no combinational loops, no logic on the clock, one clock domain unless specified.
+* Every register of the plan exists in the RTL, and no other pipeline register is added.
 
-The same holds across process, voltage and temperature corners. 14 operators (wire, and, xor, eq,
-lt, lt_const, add, add3, mux2, mux16, shl, prio_enc, popcount, mul) were measured at 8 and 32 bits
-(mul at 8 and 16) on **28 corners**: NanGate45 fast (0 °C, 1.25 V), typical and slow (125 °C,
-0.95 V); the 16 Sky130 HD corners from -40 to 100 °C and 1.28 to 1.95 V; ASAP7 RVT, LVT and SLVT
-at FF, TT and SS. For every corner: its FO4, one factor (*ps per unit* = FO4 x factor) and its
-register overhead (the nominal corner of a library, `typical`, `tt_025C_1v80` and `rvt_ff`, uses the
-`technology_scale` of all operators and widths). *Residual* is the mean error of the shared costs on
-that corner after its factor. The same parameters with the operator delays in ps and the highest clock
-of one-operator stages at every corner: [op_costs_corners.md](op_costs_corners.md)
-(`rtlq opcost --format corners`).
+## 9. Worked example: a 32-bit multiply-accumulate
 
-| Library | Corner | FO4 (ps) | ps per unit | Register overhead (units) | Residual |
-|---|---|---:|---:|---:|---:|
-| NanGate45 | `fast` | 13.5 | 13.8 | 5.42 | 6.1 % |
-| NanGate45 | `typical` | 22.0 | 23.0 | 5.23 | 7.5 % |
-| NanGate45 | `slow` | 68.3 | 79.9 | 4.94 | 10.1 % |
-| Sky130 HD | `ff_100C_1v65` | 67.5 | 78.5 | 4.02 | 4.7 % |
-| Sky130 HD | `ff_100C_1v95` | 56.3 | 60.5 | 4.11 | 4.9 % |
-| Sky130 HD | `ff_n40C_1v56` | 77.2 | 93.9 | 4.16 | 5.2 % |
-| Sky130 HD | `ff_n40C_1v65` | 69.7 | 83.2 | 4.10 | 7.1 % |
-| Sky130 HD | `ff_n40C_1v76` | 62.5 | 73.5 | 4.06 | 6.5 % |
-| Sky130 HD | `ff_n40C_1v95` | 54.4 | 61.1 | 4.09 | 5.5 % |
-| Sky130 HD | `ss_100C_1v40` | 187.7 | 279.1 | 4.45 | 9.2 % |
-| Sky130 HD | `ss_100C_1v60` | 137.5 | 200.1 | 4.10 | 9.2 % |
-| Sky130 HD | `ss_n40C_1v28` | 355.9 | 635.8 | 4.84 | 14.7 % |
-| Sky130 HD | `ss_n40C_1v35` | 262.6 | 454.8 | 4.71 | 11.1 % |
-| Sky130 HD | `ss_n40C_1v40` | 225.7 | 377.9 | 4.58 | 10.2 % |
-| Sky130 HD | `ss_n40C_1v44` | 213.6 | 328.0 | 4.50 | 12.1 % |
-| Sky130 HD | `ss_n40C_1v60` | 142.7 | 221.4 | 4.15 | 8.3 % |
-| Sky130 HD | `ss_n40C_1v76` | 111.0 | 163.6 | 3.94 | 8.7 % |
-| Sky130 HD | `tt_025C_1v80` | 80.3 | 94.9 | 4.08 | 6.7 % |
-| Sky130 HD | `tt_100C_1v80` | 81.7 | 96.5 | 3.96 | 8.9 % |
-| ASAP7 | `rvt_ff` | 14.4 | 11.5 | 4.82 | 7.2 % |
-| ASAP7 | `rvt_tt` | 19.6 | 15.0 | 5.36 | 8.0 % |
-| ASAP7 | `rvt_ss` | 29.3 | 22.9 | 5.26 | 8.3 % |
-| ASAP7 | `lvt_ff` | 12.1 | 9.3 | 4.76 | 6.7 % |
-| ASAP7 | `lvt_tt` | 15.7 | 11.9 | 5.08 | 7.4 % |
-| ASAP7 | `lvt_ss` | 22.3 | 17.1 | 5.17 | 8.0 % |
-| ASAP7 | `slvt_ff` | 10.6 | 8.2 | 4.82 | 7.5 % |
-| ASAP7 | `slvt_tt` | 13.4 | 10.4 | 4.83 | 7.2 % |
-| ASAP7 | `slvt_ss` | 18.2 | 14.3 | 4.74 | 7.1 % |
+Function: `acc <= acc + a * b` when `en`; `a`, `b` 32-bit unsigned, `acc` 64-bit. ASAP7, nominal
+corner `rvt_ff`, clock 600 ps: budget = 600 / 11.54 - 4.82 = 47.2 units, target
+0.85 x 47.2 = 40.1 units.
 
-* The factor of a corner stays close to its library's (NanGate45 1.02-1.17, ASAP7 0.75-0.80,
-  Sky130 HD 1.08-1.22 at the typical and fast corners): FO4 follows the corner, the ratios between
-  operators move little. The mean residual over the 28 corners is **8.0 %**.
-* The exception is the slow corners of Sky130 HD (ss, 1.28-1.76 V): complex gates slow down more
-  than the inverter, the factor rises to 1.45-1.79 and the residual to 8-15 %; at -40 °C and 1.28 V
-  some operators cost up to 3 times their nominal value in FO4, others (an AND) about the same.
-* `rtlq opcost --tech sky130hd --corner ss_n40C_1v40` uses the corner's *ps per unit* and overhead.
-  The ASAP7 corners use merged libraries (INVBUF, AO, OA, SIMPLE, SEQ of one threshold voltage and
-  one process corner).
+**v1: one stage.** `mul`[32] -> `add`[64] -> `mux2`[64] (data, the enable):
+0.9 x (45.7 + 13.4 + 2.2) = 55.2 units, 117 %: over budget.
 
-## 5. Are the samples right? Three contexts and two other tools
+**v2: register the product.** Stage `prod_q`: `mul`[32] = 45.7 units, 97 % (tight, above the
+target). Stage `acc` (the loop): 0.9 x (13.4 + 2.2) = 14.1 units, 30 %. Meets 600 ps on paper,
+estimated minimum period 583 ps: no margin, and one path (the multiplier) far longer than the
+rest.
 
-A cost measured on one operator between registers is only useful if it predicts the operator inside
-a real design, and the timing engine must be right. Every sample was checked four ways:
+**v3: split the multiplier.** Stage `pp`: four 16 x 16 partial products in parallel, `mul`[16] =
+36.6 units (78 %). Stage `acc` (the loop): the partial products `aL*bL` and `aH*bH` do not overlap
+in bit position, so `{pp3, pp0}` is a concatenation (free); the loop is one 4-operand sum and the
+enable: 0.9 x (`add4`[64] 19.6 + `mux2`[64] data 2.2) = 19.7 units (42 %). Same latency as v2
+(two cycles), 64 more flip-flops, estimated minimum period (36.6 + 4.82) x 11.54 = 478 ps.
 
-1. **Functional check** (section 2): 2,701 samples, 0 failures.
-2. **Three contexts**, for 13 operators at 8 and 32 bits (8 and 16 bits for mul) on the three
-   libraries:
-   * *reg*: between registers, as in the table;
-   * *comb*: the operator alone, input ports to output ports (ideal drive, a load of four inverters);
-   * *ctx*: inside a datapath: each operand comes from a 4:1 mux of registers, the result feeds four
-     registers through XOR, AND, OR with other registers.
+**Without a clock** (same function, no timing requirement, section 2.2): the loop costs 19.7 units
+(`add4` + enable); the 32 x 32 multiplier is wider than 16 bits and is split into 16 x 16 partial
+products (36.6 units, kept in one piece). F = max(19.7, 36.6) = 36.6, T = max(36.6, 20) = 36.6:
+the same v3 design, with `"target_units": 36.6` in the plan instead of `"clock_ps": 600`. Every
+stage is <= T, and the longest one is an operator kept in one piece. Estimated minimum period
+(36.6 + overhead) x unit: 478 ps on ASAP7, 963 ps on NanGate45, 3,860 ps on Sky130 HD (nominal
+corners).
 
-   | Context | cost / table cost, geometric mean | range |
-   |---|---:|---:|
-   | comb | 1.00 | 0.34-1.93 |
-   | ctx (datapath) | 0.78 | 0.27-1.66 |
-
-   Arithmetic operators keep their cost in a datapath: add 1.10, add3 1.06, mul 0.90, popcount 0.93,
-   compare 1.16-1.20 (1-2 FO4 more on 6-8). Muxes and shifters cost less in a datapath (mux2 0.39,
-   mux16 0.33, shl 0.57): the buffer tree of their select, which the table charges, overlaps with the
-   logic that produces the operands. The table is on the safe side for them.
-3. **OpenSTA and OpenROAD** (165 samples: 11 operators at 8, 13 and 32 bits on the nominal corners,
-   at 8 and 32 bits on Sky130 HD ss -40 °C 1.40 V, ASAP7 SLVT SS and NanGate45 slow; both sides
-   without wires, with the same clock slew):
-
-   | Check | Compared with | Period | Operator cost |
-   |---|---|---:|---:|
-   | A. timing engine: the mapped netlist as it is | OpenSTA 3.1 | 0.7 % mean, 4.6 % max | 1.0 % mean, 4.8 % max |
-   | B. buffering and sizing: the measurement setting (fastest buffer trees) | OpenROAD `repair_design` + `repair_timing` on the same netlist, timed by OpenSTA | +5.3 % mean | +9.2 % mean |
-
-   The timing engine agrees with OpenSTA. Against OpenROAD's timing repair, which also upsizes and
-   clones cells, the table is pessimistic: by 0-20 % for arithmetic (add +6 %, mul +11 % in the
-   median), and by 20-50 % for wide muxes and shifters, whose select OpenROAD splits by cloning its
-   driver. A flow with timing repair will do better than the table, not worse.
-   (An earlier version of the measurement took the worst of rise and fall at every cell; it was
-   10-35 % pessimistic against OpenSTA and has been replaced.)
-4. **Whole designs** (section 8): timing plans of 12 benchmark designs against their synthesised
-   minimum period, on 9 corners.
-
-## 6. Adding operators up along a path
-
-The delay of a stage is the cost of its longest register-to-register path:
-
-```text
-stage = 0.9 x (sum of the operators in series on the path) + fan-out
-```
-
-* **Chaining factor 0.9.** Synthesis overlaps chained operators a little (the low bits of an adder
-  are ready before its carry). Measured on 11 two-operator chains at 16 and 32 bits (measured /
-  sum: 0.62-1.06). On the 7 chains not used to derive the data-input costs below (add -> compare,
-  mul -> add, mux -> add, shift -> add, add -> add, mul -> mul, add -> and; 14 measurements) the rule
-  predicts the chain within **7.5 % on average, 15 % at most**.
-* **Data input of a mux or shifter.** When only a data operand passes through a mux (the select
-  is ready early), the mux costs 2.2 FO4 (2:1), 2.6 FO4 (4:1) or 6.8 FO4 (16:1), not its table value;
-  data through a shifter costs 0.73 x the table value. Derived, under the same 0.9 rule, from the
-  chains add -> 2:1 / 4:1 / 16:1 mux data input and add -> shift. Mark them with `"via": "data"` in
-  a timing plan.
-* **Fan-out.** A signal driving more than 4 loads adds 2 FO4 per factor 4 (16 loads: +2 FO4,
-  64 loads: +4 FO4): an enable or a select fanned out to a wide register, a broadcast operand.
-* Operators **side by side** (in parallel) do not add up.
-
-## 7. Use in an RTL-generation flow
-
-The table works as a constraint in three steps: the agent reads a timing card, returns a timing
-plan, and the plan, then the RTL, are checked.
-
-### 7.1 The timing card (input of the agent)
-
-```bash
-rtlq opcost --format card --clock 1000 --tech asap7 --corner rvt_tt --compact > card.json
-rtlq opcost --format card --clock 1000 --tech asap7 --ops add,mul,mux2,lt,shl   # only these operators
-```
-
-The card is one JSON object (schema `rtlq.timing_card/1`), built to be read by a model with as few
-tokens and as little arithmetic as possible: 3.4 KB for all 37 operators.
+Plan (with the clock):
 
 ```json
-{"schema": "rtlq.timing_card/1",
- "target": {"clock_ps": 1000, "technology": "asap7", "corner": "rvt_tt", "unit_ps": 14.99,
-            "register_overhead": 5.4, "stage_budget": 61.4, "balance_min": 0.6},
- "cost": {"units": "a + b*log2(W) + c*W + d*W*log2(W)", "W": "operand width in bits (4..64)",
-          "columns": ["a", "b", "c", "d", "W4", "W8", "W16", "W32", "W64", "rtl"]},
- "ops": {"add":      [1.42, 2.03, 0, 0, 5.24, 7.55, 9.37, 11.3, 13.4, "a + b"],
-         "mul":      [-0.592, 9.37, 0, 0, 18.0, 27.5, 36.6, 45.7, 56.1, "a * b (2W-bit result)"],
-         "prio_enc": [0.874, 0, 0.438, 0, 2.77, 4.73, 7.58, 14.8, 28.5, "for loop: first set bit / ..."],
-         "...": []},
- "via_data": {"mux2": 2.2, "mux4": 2.6, "mux16": 6.8, "shift_rotate_factor": 0.73},
- "rules": {"stage": "0.9 * sum(costs of the operators in series on the longest register-to-register path) + fanout; ...",
-           "fanout": "a signal driving N > 4 loads adds 2.0 * log4(N/4)",
-           "via_data": "...", "goal": "every stage <= stage_budget, and >= balance_min * the longest stage"},
- "plan": {"schema": "timing_plan_schema.json", "example": {"clock_ps": 1000, "stages": ["..."]}}}
+{"clock_ps": 600, "technology": "asap7",
+ "stages": [
+  {"name": "pp", "from": "a, b", "to": "pp0_q..pp3_q",
+   "ops": [{"op": "mul", "width": 16, "rtl": "a[15:0] * b[15:0] (and three more in parallel)"}]},
+  {"name": "acc", "from": "acc, pp0_q..pp3_q", "to": "acc",
+   "ops": [{"op": "add4", "width": 64, "rtl": "acc + {pp3_q, pp0_q} + (pp1_q << 16) + (pp2_q << 16)"},
+           {"op": "mux2", "width": 64, "via": "data", "rtl": "en_q ? ... : acc"}]}]}
 ```
 
-Why this shape:
+RTL:
 
-* **The budget is already in units.** The agent compares sums of costs with `stage_budget`; it never
-  converts ps, FO4, corners or register overhead (the card has done it for the clock, technology and
-  corner).
-* **One row per operator, columns declared once.** The keys are not repeated 37 times; a row holds
-  the four formula coefficients (any width) and the values at 4, 8, 16, 32 and 64 bits (common widths
-  need no arithmetic), then the RTL pattern the cost applies to.
-* **The rules are the only arithmetic:** a sum along the longest path, x 0.9, the data-input values,
-  the fan-out term, and the goal: every stage within the budget and no stage far shorter than the
-  longest one (`balance_min`), so that no single path is much longer than the others.
-* **The output contract is in the card** (`plan`): the agent returns a timing plan that a tool can
-  check.
+```systemverilog
+module mac32 (
+  input  logic        clk,
+  input  logic        rst_n,
+  input  logic        en,
+  input  logic [31:0] a,
+  input  logic [31:0] b,
+  output logic [63:0] acc
+);
+  // stage pp: mul[16] x 4 in parallel = 36.6 / 47.2 units (78 %)
+  logic [31:0] pp0_q, pp1_q, pp2_q, pp3_q;
+  logic        en_q;
+  always_ff @(posedge clk) begin
+    pp0_q <= a[15:0]  * b[15:0];
+    pp1_q <= a[31:16] * b[15:0];
+    pp2_q <= a[15:0]  * b[31:16];
+    pp3_q <= a[31:16] * b[31:16];
+  end
+  always_ff @(posedge clk or negedge rst_n)
+    if (!rst_n) en_q <= 1'b0;
+    else        en_q <= en;
 
-The same content as a Markdown block for a prompt: `rtlq opcost --clock 1000 --tech asap7`
-(`--format prompt`, 5.6 KB); the bare table: `--format table`; the whole JSON file: `--format json`.
-
-### 7.2 The timing plan (output of the agent), checked
-
-Before writing RTL, the agent returns the stages and the operators on the longest path of each
-(`timing_plan_schema.json`, usable as a structured-output schema; `corner` is optional):
-
-```json
-{"clock_ps": 600, "technology": "asap7", "stages": [
-  {"name": "acc", "ops": [{"op": "mul", "width": 32}, {"op": "add", "width": 64},
-                          {"op": "mux2", "width": 64, "via": "data"}]}]}
+  // stage acc (feedback loop): add4[64] -> mux2[64] (data) = 19.7 / 47.2 units (42 %)
+  always_ff @(posedge clk or negedge rst_n)
+    if (!rst_n)    acc <= '0;
+    else if (en_q) acc <= acc + {pp3_q, pp0_q} + ({32'd0, pp1_q} << 16) + ({32'd0, pp2_q} << 16);
+endmodule
 ```
 
-```text
-$ rtlq opcost --check examples/timing_plan/mac32_one_stage.json
-Timing plan at 600 ps (asap7, rvt_ff): 1 unit = 11.5 ps, budget 47.2 units of logic per stage
+## 10. Checklist before answering
 
-  stage                     units     ps   use  status       operators
-  acc                        55.2    637  117%  over budget  mul[32] 45.7 -> add[64] 13.4 -> mux2[64] data 2.2
+* Every operation of the function appears in the plan or is free (wires, constant shifts).
+* Every feedback loop is inside one stage, with its own cost checked.
+* With a clock: no stage over budget; every stage <= 0.85 x budget, or the risk is stated.
+* Without a clock: the target T and its reason are stated; every stage <= T.
+* The longest stage is a feedback loop, an operator kept in one piece, or within the clock's
+  budget with nothing left to shorten without extra registers: no path is much longer than the
+  rest without a reason.
+* The widths in the plan are the widths in the RTL.
+* The RTL registers are exactly the plan's stages; control bits are aligned with the data.
+* The function is unchanged: same results; the latency is stated.
 
-  estimated minimum period 693 ps; balance (longest / shortest stage) 1.0; over budget: acc
-```
+## 11. Limits of the numbers
 
-The exit code is 1 when a stage is over budget: the plan goes back to the agent with the result.
-With the product registered (`mac32_two_stages.json`) the plan meets 600 ps, and the check shows the
-imbalance that is left:
-
-```text
-  prod_q                     45.7    527   97%  tight        mul[32] 45.7
-  acc                        14.0    162   30%  under-used   add[64] 13.4 -> mux2[64] data 2.2
-
-  estimated minimum period 583 ps; balance (longest / shortest stage) 3.26; meets the clock
-```
-
-A better balance keeps the product in carry-save form (two vectors) in the first stage and merges
-the final addition into the accumulation in the second (`acc + p_sum + p_carry` is one `add3`).
-
-Status per stage: `over budget` (> 100 %), `tight` (> 90 %), `under-used` (below 60 % of the
-longest stage: a candidate to merge when latency matters), `ok`. `--corner` checks the plan on
-another corner, `--json` writes the result.
-
-### 7.3 The RTL, checked
-
-The plan is the agent's intent; the RTL is checked with `rtlq analyze` (critical path, `file:line`
-of every operator on it, slack against the clock) and, for the final choice among several
-candidates, `rtlq batch`.
-
-From Python:
-
-```python
-from rtlq import opcost
-
-table = opcost.load()
-card = opcost.timing_card(table, clock_ps=1000, tech="asap7", corner="rvt_tt")
-result = opcost.check_plan(table, plan_dict)          # stages, utilisation, balance, meets
-opcost.cost(table, "add", 20)                          # any width 4..64
-opcost.formula(table, "add", 20)                       # the formula alone
-```
-
-## 8. Accuracy on whole designs
-
-Timing plans written from the RTL of 12 benchmark designs (MAC, FIR, 4-term dot product, pipelined
-multiplier, ALU, saturating adder, 8-input max tree, divider, multiplier, rotator, popcount,
-priority encoder), as an agent would write them from the table, predict the minimum period of the
-same reference flow (section 2) with a **mean error of 8.6 % on the three nominal corners**
-(36 runs; 35 % at most) and **10.2 % on six extreme corners** (72 runs; 40 % at most), using each
-corner's unit and register overhead.
-
-| Design | Plan (longest path) | N45 typical | S130 tt_025C_1v80 | A7 rvt_ff | N45 slow | N45 fast | S130 ss_100C_1v40 | S130 ff_n40C_1v95 | A7 rvt_tt | A7 slvt_ss |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| mac16 | mul 16 -> add 40 -> mux2 40 data | +1 % | +2 % | -12 % | +5 % | +3 % | +7 % | +5 % | -17 % | -12 % |
-| fir8 | mul_const 12 -> add4 27 -> add 27 | +2 % | +6 % | -10 % | +9 % | +4 % | +7 % | +4 % | -15 % | -12 % |
-| dot4_fixed | dot4 16 -> lt_const 34 -> mux2 16 | +1 % | +2 % | -13 % | +6 % | +3 % | +9 % | +6 % | -17 % | -14 % |
-| pipe_mul32 | mul 32 | +10 % | +15 % | -1 % | +14 % | +10 % | +20 % | +16 % | -8 % | -3 % |
-| alu32 | shr 32 -> mux16 32 data -> red_and 32 | +1 % | +4 % | -4 % | +4 % | +2 % | +11 % | +5 % | -8 % | -5 % |
-| sat_add16 | add 16 -> lt_const 17 -> mux2 16 | +35 % | +25 % | +20 % | +40 % | +31 % | +37 % | +35 % | +14 % | +21 % |
-| max8x16 | min 16 x 3 | -14 % | -11 % | -15 % | -14 % | -12 % | -11 % | -11 % | -20 % | -17 % |
-| div16 | div 16 | -7 % | +9 % | -9 % | -0 % | -5 % | +17 % | +9 % | -14 % | -7 % |
-| mul16_reg | mul 16 | +5 % | +6 % | -11 % | +7 % | +5 % | +10 % | +4 % | -14 % | -10 % |
-| barrel_rot32 | rot 32 | -1 % | -12 % | -12 % | -3 % | +1 % | -3 % | -13 % | -14 % | -17 % |
-| popcount32 | popcount 32 | +0 % | +5 % | -5 % | +2 % | +0 % | +6 % | +4 % | -9 % | -8 % |
-| prio_enc32 | prio_enc 32 | -5 % | +1 % | +15 % | -2 % | -3 % | +4 % | +5 % | +2 % | +4 % |
-
-(error = plan / reference - 1). `sat_add16` tests overflow with `s > 32767`, which synthesis reduces
-to the two sign bits: the plan counts a compare and is pessimistic. `pipe_mul32` multiplies
-32 x 16 bits, the plan counts a 32 x 32 multiplier.
-
-## 9. Limits
-
-* The costs are **pre-layout**: synthesis with gate sizing and buffering, no placement or wires.
-  After placement, wire delay grows with the size of the design; keep a margin, and check the RTL
-  with `rtlq analyze --tech asap7`, which is calibrated after placement and global route
-  ([benchmarks/asap7.md](benchmarks/asap7.md)). Timing repair (OpenROAD) recovers 5-10 % on
-  arithmetic and more on wide selects (section 5).
-* The table describes operators **as written**. Synthesis may simplify an expression beyond what the
-  operator suggests (a compare with a constant power of two, an overflow test, constant operands);
-  the plan is then pessimistic.
-* One value per operator and width: the shape of the operands (signed or not, one operand narrower)
-  changes the cost. `mul` is W x W; a plan that counts a W x W/2 multiplier as W x W is pessimistic.
-* Widths 4-64 bits. Below 10 bits the operators cost a few FO4 and one gate more or less is 20-30 %.
-* Three libraries; another library differs by its own factor (7.5 % per operator, 20 % for the whole
-  library at most among the three). Measure its FO4 and pass `--fo4`.
+* The costs are estimates, typically within 10-15 % of what synthesis achieves for the same
+  structure: treat a stage near 100 % as uncertain.
+* Wire delay is not included: keep the 0.85 margin, and more for long routes between distant
+  blocks, large fan-outs and memories.
+* Inside a large datapath, synthesis often does better than the table for muxes and shifters (it
+  merges their logic with neighbours): the table is on the safe side there.
+* Memories (SRAM macros), clock gating, multiple clock domains and I/O timing are outside the
+  table: state assumptions for them.

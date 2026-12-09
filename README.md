@@ -684,13 +684,12 @@ rtlq opcost --format corners                          # unit, register overhead,
 `--clock` is the target clock period in ps (1000 = 1 GHz); it turns into the logic budget of one stage
 in units of the chosen technology and corner.
 
-The table, the measurement method, the rules for adding operators up and the accuracy (timing plans
-predict the reference minimum period within 8.6 % on average on the nominal corners and 10.2 % on
-six extreme corners; the timing engine agrees with OpenSTA within 1 %) are in
-**[docs/op_costs.md](docs/op_costs.md)**; the parameters of all 28 corners in
-**[docs/op_costs_corners.md](docs/op_costs_corners.md)**; a self-contained specification of
-`op_costs.json` for other RTL-generation flows (every field, the rules, a reference implementation
-in standard-library Python, test vectors) in **[docs/op_costs_json.md](docs/op_costs_json.md)**.
+Timing plans predict the reference minimum period within 8.6 % on average on the nominal corners
+and 10.2 % on six extreme corners. For an RTL generation agent outside rtlq, three files are enough:
+`rtlq/prompts/op_costs.json` (the data), **[docs/op_costs_json.md](docs/op_costs_json.md)** (how to
+read it and compute costs, stage budgets for all 28 corners, plan format, reference code, worked
+examples) and **[docs/op_costs.md](docs/op_costs.md)** (the agent's instructions: workflow, targets,
+techniques to shorten a path, RTL rules, a worked example).
 
 **After generation: check and rank the RTL.**
 
@@ -864,9 +863,8 @@ RTL_Quality/
 │   └── tech/                # nangate45.yaml, sky130hd.yaml, asap7.yaml, unit.yaml
 ├── docs/
 │   ├── flow.md              # how the tool works, step by step, with diagrams
-│   ├── op_costs.md          # operator delay costs in FO4 for RTL generation: method, table, accuracy
-│   ├── op_costs_corners.md  # their parameters (unit, registers, delays in ps, Fmax) at the 28 corners
-│   ├── op_costs_json.md     # specification of op_costs.json for any flow: fields, rules, reference code, test vectors
+│   ├── op_costs.md          # instructions for an RTL generation agent: timing-aware design with op_costs.json
+│   ├── op_costs_json.md     # how to read op_costs.json: fields, cost / stage / budget rules, corners, reference code
 │   ├── benchmarks/          # how rtlq was evaluated: method (README.md), results against
 │   │                        #   OpenROAD / ASAP7 (asap7.md), NanGate45 / Sky130 / Vivado (nangate45.md)
 │   ├── img/                 # black-and-white flow diagrams (SVG)

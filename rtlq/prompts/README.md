@@ -14,7 +14,7 @@ designer applies the ones they accept.
 | `assess_guide.md` | `rtlq assess` | How to read the rtlq report and the RTL: the bundle files in reading order, the headline and the timing status, a path table, outlier versus wall, questions to ask of each operator in the RTL, slow structures and their standard-cell remedies, estimating a gain, model limits, the rating rubric |
 | `assess_task.md` | `rtlq assess` | The task and the fields of the answer (`@LANGUAGE@`, `@MAX_IMPROVEMENTS@` are filled in) |
 | `assess_schema.json` | `rtlq assess` | JSON Schema of the assessment (rating, improvements, path verdicts, ...); strict, for Claude and Codex structured outputs |
-| `op_costs.json` | `rtlq opcost` | Delay of 37 RTL operators in FO4, measured at 18 widths from 4 to 64 bits, with a four-term formula for any width (shared value, spread and value per library), FO4, scale and register overhead of 28 corners, fan-out and chaining rules; see `docs/op_costs.md`, field by field `docs/op_costs_json.md` |
+| `op_costs.json` | `rtlq opcost` | Delay of 37 RTL operators in FO4, measured at 18 widths from 4 to 64 bits, with a four-term formula for any width (shared value, spread and value per library), FO4, scale and register overhead of 28 corners, fan-out and chaining rules; agent instructions in `docs/op_costs.md`, how to read the file in `docs/op_costs_json.md` |
 | `timing_plan_schema.json` | `rtlq opcost --check` | JSON Schema of the timing plan an RTL generator returns: the operators on the longest path of every stage (optional technology and corner) |
 
 The input of an RTL-generation agent is not a file of this directory but the *timing card* built from
